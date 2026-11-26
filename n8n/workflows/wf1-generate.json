@@ -4,7 +4,7 @@
   "active": true,
   "nodes": [
     {
-      "id": "51cdc44b-e345-4d9d-ae26-451f20389d3a",
+      "id": "c4575d9d-e83f-4a07-a074-b376ff76b220",
       "name": "Content Submitted",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -18,10 +18,10 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "webhookId": "1d3fc18e-d485-44ca-b9c8-8429a75da6a2"
+      "webhookId": "9b93a725-fb8e-463d-9e77-ccde27c70d3d"
     },
     {
-      "id": "159b87a3-3661-4fa4-b47a-0dcb3c18a046",
+      "id": "bdca7b97-99f5-4f66-bd3c-8617e0570596",
       "name": "Secret OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -39,7 +39,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "19ecb007-a6d2-4feb-99c4-36030c07c781",
+              "id": "d9a5d5d0-6892-42a8-9bd7-643275d56022",
               "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
               "rightValue": "={{ $env.N8N_WEBHOOK_SECRET }}",
               "operator": {
@@ -55,7 +55,7 @@
       "notesInFlow": true
     },
     {
-      "id": "ffa1f4ab-d7f1-42a7-ab74-2e868475d37b",
+      "id": "62ceddad-1290-48e0-9aa3-2577f7e38cc7",
       "name": "Reject",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -72,7 +72,7 @@
       }
     },
     {
-      "id": "d5c5024a-9fc7-4d5e-bc23-e1155c2bba8f",
+      "id": "910b3819-01c3-4804-9fc0-b9a8e27f1ab2",
       "name": "Accepted",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -89,7 +89,7 @@
       }
     },
     {
-      "id": "be706e59-71c2-4170-a034-4d34515f9125",
+      "id": "c9a3d4d0-37c4-4df6-9323-ef85f34527d5",
       "name": "Get submission",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -117,7 +117,7 @@
       }
     },
     {
-      "id": "fb787a71-8c85-439b-b1ab-3a9b744e20ce",
+      "id": "6a1a4253-50f4-4118-af47-152ffab82e29",
       "name": "Mark generating",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -148,7 +148,7 @@
       }
     },
     {
-      "id": "1f208e60-d895-4b0e-9d0f-43e329a4482c",
+      "id": "4f2d7e54-92e6-4676-8dcf-49585415ff87",
       "name": "Get platform rules",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -177,7 +177,7 @@
       "executeOnce": true
     },
     {
-      "id": "2af8f18f-747f-4821-9a52-29e2594f34d7",
+      "id": "5b6d5677-b164-4ecc-967f-6ae3b038e9d7",
       "name": "Get brand rules",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -206,7 +206,7 @@
       "executeOnce": true
     },
     {
-      "id": "8c1110ba-c010-40ba-9fa2-b5663c92a452",
+      "id": "cad50655-2038-40f3-ae40-2c0f383b7f3f",
       "name": "Get existing drafts",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -237,7 +237,7 @@
       "notes": "For Regenerate: next version number"
     },
     {
-      "id": "370a2641-42ed-4790-ba0a-25f2b598d21d",
+      "id": "4f5d78d2-e334-4b70-aa6a-1cb3c779b15b",
       "name": "Plan platforms & build prompts",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -253,7 +253,7 @@
       "notesInFlow": true
     },
     {
-      "id": "abcd8d95-5de8-40d9-989b-c5390fabfbe8",
+      "id": "3271bfca-1034-42df-843f-4d803457e738",
       "name": "Any platforms?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -271,7 +271,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "c1aabfe8-9a31-4ceb-967c-4c2015e34353",
+              "id": "d60d425a-1e9f-4238-831f-5262cdcf2378",
               "leftValue": "={{ $json.platform }}",
               "rightValue": "",
               "operator": {
@@ -286,7 +286,7 @@
       }
     },
     {
-      "id": "4433e1e7-80ab-47cf-a9a7-e90dad657107",
+      "id": "b49d15cb-8f54-469a-a923-d958eacd8190",
       "name": "Gemini (flash-latest)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -321,7 +321,7 @@
       "notes": "Primary model: 2 tries, then falls back"
     },
     {
-      "id": "abb85a04-baca-47c4-83a7-6fe0fb7697f5",
+      "id": "1e8f1dbc-f13b-40ba-8978-18d105907909",
       "name": "Gemini (fallback: flash-lite)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -356,7 +356,7 @@
       "notes": "Used only if the primary is busy"
     },
     {
-      "id": "a35b8213-3b0c-440b-b7ab-295b2710bd23",
+      "id": "f15cbfda-aeb6-460f-98c6-692dffc24290",
       "name": "Saved demo copy",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -372,7 +372,7 @@
       "notesInFlow": true
     },
     {
-      "id": "be996e7e-db7f-4883-91b7-53a8fc2437c7",
+      "id": "71dcce22-45ec-440b-96d4-8de7ecbdb1a2",
       "name": "Read drafts (primary)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -387,7 +387,7 @@
       "notesInFlow": true
     },
     {
-      "id": "36527af6-4397-4c75-98c4-1bf39fc95772",
+      "id": "70cb4cba-03ef-4913-8b1b-15b30129829b",
       "name": "Read drafts (fallback)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -402,7 +402,7 @@
       "notesInFlow": true
     },
     {
-      "id": "cc02ad99-b1e2-4a59-8d27-37947ef18bc9",
+      "id": "c433344c-a4ba-4f18-a3ff-b8182f71ba2d",
       "name": "Check platform rules",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -418,7 +418,7 @@
       "notesInFlow": true
     },
     {
-      "id": "b4080bd2-ebb0-4dc7-8bc8-b12bad48a959",
+      "id": "97ba340b-f0bd-49e2-85d1-9b90f9df0a39",
       "name": "Needs revision?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -436,7 +436,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "0652ed8e-dddf-44ed-afbb-2ecd50d9dda5",
+              "id": "c1f5c66d-d106-4af2-87a7-5e68d0047119",
               "leftValue": "={{ $json.needsRevision }}",
               "rightValue": "",
               "operator": {
@@ -451,7 +451,7 @@
       }
     },
     {
-      "id": "b6fa6318-ae9e-43fe-a4c7-2e1e059fc8a3",
+      "id": "8ea41167-6acc-459c-aceb-c014435694be",
       "name": "Build revision prompt",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -467,7 +467,7 @@
       "notesInFlow": true
     },
     {
-      "id": "22b2e7d1-58cb-4f1c-99aa-795182f06d11",
+      "id": "ed8dc237-f3f1-46aa-96ae-8e0ede986847",
       "name": "Gemini (revision)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -502,7 +502,7 @@
       "notes": "Uses the lighter model, which is rarely busy"
     },
     {
-      "id": "29f37816-88f9-4328-ab3b-d68ecf71eeba",
+      "id": "0cced40a-2aee-459f-bc99-a23ef0cc6564",
       "name": "Re-check revision",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -518,7 +518,7 @@
       "notesInFlow": true
     },
     {
-      "id": "c4594e3a-8884-4cd0-b558-a0e45992eac7",
+      "id": "3823b07a-5ec3-40d1-a72a-b36228f40079",
       "name": "Prepare rows",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -533,7 +533,7 @@
       "notesInFlow": true
     },
     {
-      "id": "a809058c-bb4d-470b-a44e-bbebf354f352",
+      "id": "f961dd61-8e14-4062-88b1-70f618e0dbf8",
       "name": "Saved drafts",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -568,7 +568,7 @@
       }
     },
     {
-      "id": "1ed37d1d-f03c-4c28-8ebc-d1ad4965f774",
+      "id": "5ee3d057-299c-4650-8d02-d4098c92799b",
       "name": "Summarize",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -584,7 +584,7 @@
       "executeOnce": true
     },
     {
-      "id": "1fb0d04b-a958-428a-b278-81f1d5a4e159",
+      "id": "4ab06c5d-ee2a-4273-8acd-a4842f739fc9",
       "name": "Mark in review",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -616,7 +616,7 @@
       "executeOnce": true
     },
     {
-      "id": "ac9c89d9-e1c2-4f3c-9522-95d0336893dc",
+      "id": "667c5dfe-0d2e-4030-ae5c-3ef1ea4c9583",
       "name": "Mark failed",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,

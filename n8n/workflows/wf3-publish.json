@@ -1,0 +1,783 @@
+{
+  "id": "wf3PublishExport1",
+  "name": "WF3 Publish or export",
+  "active": true,
+  "nodes": [
+    {
+      "id": "824ed4ef-e09f-4952-86e9-6e65bf438107",
+      "name": "Publish Requested",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "publish",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "59d80cc2-99e6-45d8-b625-7605aa1803f3"
+    },
+    {
+      "id": "39569c3f-5bb9-4eea-b33a-6a29883eb438",
+      "name": "Secret OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        260,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "387e6d94-17b5-461f-a8c1-2a38532e755b",
+              "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
+              "rightValue": "={{ $env.N8N_WEBHOOK_SECRET }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "440fd878-7142-4b01-99d6-bc8a8f9fecf4",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"error\": \"unauthorized\" }",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "c786cace-052a-4175-9349-b3be83cf79bf",
+      "name": "Get post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/generated_post?post_id=eq.{{ $('Publish Requested').first().json.body.post_id }}&select=*,platform:platform_id(name,account_type,direct_publish)",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9c711a30-75a3-4643-b1ed-1373b8b193ed",
+      "name": "Get approvals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/approval_record?post_id=eq.{{ $('Publish Requested').first().json.body.post_id }}&select=approval_tier,approval_action",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "cfbeaf64-54ee-4b94-9ef7-683f48d85f44",
+      "name": "Check approvals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Publish/export rules shared by the n8n WF3 Code node and the unit tests (process spec 6.5).\n// The gate re-checks approvals from the database right before anything leaves the system (BR-01..04).\n\n// Facebook only accepts scheduled posts between 10 minutes and 30 days out.\nconst MIN_SCHEDULE_MS = 10 * 60 * 1000;\nconst MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000;\n\nfunction needsCorporate(post) {\n  return Boolean(post.uses_brand_assets) || post.platform.account_type === \"corporate\";\n}\n\n// approvals: every approval_record for this post. Returns { ok } or { ok: false, reason }.\nfunction gate({ post, approvals, mode, scheduledTime, now }) {\n  if (post.approval_status !== \"approved\") return { ok: false, reason: `This post isn't approved (it is ${post.approval_status}).` };\n  const has = (tier) => approvals.some((a) => a.approval_tier === tier && (a.approval_action === \"approve\" || a.approval_action === \"edit\"));\n  if (!has(\"store\")) return { ok: false, reason: \"No store-manager approval on record (BR-01, BR-02).\" };\n  if (needsCorporate(post) && !has(\"corporate\")) return { ok: false, reason: \"Waiting on corporate review (BR-03).\" };\n  if (post.platform.direct_publish && mode === \"scheduled\") {\n    const t = new Date(scheduledTime).getTime();\n    if (!Number.isFinite(t)) return { ok: false, reason: \"Pick a date and time to schedule.\" };\n    if (t - now < MIN_SCHEDULE_MS) return { ok: false, reason: \"Facebook needs scheduled posts to be at least 10 minutes out.\" };\n    if (t - now > MAX_SCHEDULE_MS) return { ok: false, reason: \"Facebook only schedules up to 30 days ahead.\" };\n  }\n  return { ok: true, route: post.platform.direct_publish ? \"facebook\" : \"export\" };\n}\n\n// The text that goes on Facebook: caption, then the call to action if the caption doesn't already say it, then hashtags.\nfunction facebookMessage(post) {\n  const cta = (post.cta_text || \"\").trim();\n  const inCaption = cta && post.caption_text.toLowerCase().includes(cta.toLowerCase().replace(/[.!]+$/, \"\"));\n  return [post.caption_text.trim(), inCaption ? null : cta, post.hashtags || null].filter(Boolean).join(\"\\n\\n\");\n}\n\n// Suggested posting time for the export package, in store time (refined by the M3B posting plan).\nconst BEST_HOUR = { instagram: 12, tiktok: 19, youtube: 18, facebook: 11 };\nfunction recommendedTime(platform, now) {\n  const d = new Date(now + 24 * 60 * 60 * 1000);\n  const day = d.toISOString().slice(0, 10);\n  return `${day} ${String(BEST_HOUR[platform] || 12).padStart(2, \"0\")}:00 (Eastern)`;\n}\n\n\n// ---- Check approvals ----\nconst post = $('Get post').first().json;\nconst approvals = $('Get approvals').all().map((i) => i.json).filter((a) => a.approval_tier);\nconst body = $('Publish Requested').first().json.body;\nconst g = gate({ post, approvals, mode: body.publish_mode, scheduledTime: body.scheduled_time, now: Date.now() });\nconst scheduled = body.publish_mode === 'scheduled';\nreturn [{ json: { ...g, post_id: post.post_id, platform: post.platform.name, scheduled,\n  scheduled_unix: scheduled ? Math.floor(new Date(body.scheduled_time).getTime() / 1000) : null,\n  scheduled_time: scheduled ? body.scheduled_time : null,\n  message: facebookMessage(post), media_path: post.media_path,\n  media_kind: post.media_path ? (/\\.(mp4|mov)$/i.test(post.media_path) ? 'video' : 'image') : null } }];\n"
+      },
+      "notes": "Spec 6.5: approved, store + corporate tiers, schedule window",
+      "notesInFlow": true
+    },
+    {
+      "id": "3e9ab4c8-08ff-4b12-8444-8639ee604bdf",
+      "name": "Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "300bb15e-bf37-4002-a954-b7bb0c50ca79",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ab4eb506-17f0-4a4e-8c80-bfa31b3bf12c",
+      "name": "Respond: blocked",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        600
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, result: $json.reason }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "69ee66d7-e52b-4e18-82d6-75483f41e452",
+      "name": "Store Facebook page?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "e7d13a9f-8171-4176-aa36-92da0f50675c",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "facebook",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "019a1795-e77a-42f0-ba50-138ee780f928",
+      "name": "Has media?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "1e4d1992-48c8-495a-84a2-baf87b759883",
+              "leftValue": "={{ $json.media_path }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bd307428-ddfd-4eda-b75f-649522b6bbab",
+      "name": "Sign media link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2080,
+        -200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/storage/v1/object/sign/media/{{ $json.media_path }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"expiresIn\": 3600 }",
+        "options": {}
+      },
+      "notes": "1-hour link to the approved photo/video, signed here from the database path",
+      "notesInFlow": true
+    },
+    {
+      "id": "b0a6e4bd-93d7-4645-98eb-ad19436dd77b",
+      "name": "Build Facebook request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Publish/export rules shared by the n8n WF3 Code node and the unit tests (process spec 6.5).\n// The gate re-checks approvals from the database right before anything leaves the system (BR-01..04).\n\n// Facebook only accepts scheduled posts between 10 minutes and 30 days out.\nconst MIN_SCHEDULE_MS = 10 * 60 * 1000;\nconst MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000;\n\nfunction needsCorporate(post) {\n  return Boolean(post.uses_brand_assets) || post.platform.account_type === \"corporate\";\n}\n\n// approvals: every approval_record for this post. Returns { ok } or { ok: false, reason }.\nfunction gate({ post, approvals, mode, scheduledTime, now }) {\n  if (post.approval_status !== \"approved\") return { ok: false, reason: `This post isn't approved (it is ${post.approval_status}).` };\n  const has = (tier) => approvals.some((a) => a.approval_tier === tier && (a.approval_action === \"approve\" || a.approval_action === \"edit\"));\n  if (!has(\"store\")) return { ok: false, reason: \"No store-manager approval on record (BR-01, BR-02).\" };\n  if (needsCorporate(post) && !has(\"corporate\")) return { ok: false, reason: \"Waiting on corporate review (BR-03).\" };\n  if (post.platform.direct_publish && mode === \"scheduled\") {\n    const t = new Date(scheduledTime).getTime();\n    if (!Number.isFinite(t)) return { ok: false, reason: \"Pick a date and time to schedule.\" };\n    if (t - now < MIN_SCHEDULE_MS) return { ok: false, reason: \"Facebook needs scheduled posts to be at least 10 minutes out.\" };\n    if (t - now > MAX_SCHEDULE_MS) return { ok: false, reason: \"Facebook only schedules up to 30 days ahead.\" };\n  }\n  return { ok: true, route: post.platform.direct_publish ? \"facebook\" : \"export\" };\n}\n\n// The text that goes on Facebook: caption, then the call to action if the caption doesn't already say it, then hashtags.\nfunction facebookMessage(post) {\n  const cta = (post.cta_text || \"\").trim();\n  const inCaption = cta && post.caption_text.toLowerCase().includes(cta.toLowerCase().replace(/[.!]+$/, \"\"));\n  return [post.caption_text.trim(), inCaption ? null : cta, post.hashtags || null].filter(Boolean).join(\"\\n\\n\");\n}\n\n// Suggested posting time for the export package, in store time (refined by the M3B posting plan).\nconst BEST_HOUR = { instagram: 12, tiktok: 19, youtube: 18, facebook: 11 };\nfunction recommendedTime(platform, now) {\n  const d = new Date(now + 24 * 60 * 60 * 1000);\n  const day = d.toISOString().slice(0, 10);\n  return `${day} ${String(BEST_HOUR[platform] || 12).padStart(2, \"0\")}:00 (Eastern)`;\n}\n\n\n// ---- Build Facebook request ----\nconst g = $('Check approvals').first().json;\nconst signed = $input.first().json.signedURL;\nconst mediaUrl = signed ? $env.NEXT_PUBLIC_SUPABASE_URL + '/storage/v1' + signed : null;\nconst schedule = g.scheduled ? { published: false, scheduled_publish_time: g.scheduled_unix } : {};\nlet endpoint = 'feed', body = { message: g.message, ...schedule };\nif (mediaUrl && g.media_kind === 'image') { endpoint = 'photos'; body = { url: mediaUrl, caption: g.message, ...schedule }; }\nif (mediaUrl && g.media_kind === 'video') { endpoint = 'videos'; body = { file_url: mediaUrl, description: g.message, ...schedule }; }\nreturn [{ json: { endpoint, body } }];\n"
+      },
+      "notes": "feed / photos / videos, now or scheduled",
+      "notesInFlow": true
+    },
+    {
+      "id": "c43ea5f1-cf06-4afc-b632-4361f1e69716",
+      "name": "Facebook Graph API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2600,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v24.0/{{ $env.FB_PAGE_ID }}/{{ $json.endpoint }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.FB_PAGE_ACCESS_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "onError": "continueErrorOutput",
+      "notes": "Store page token (pages_manage_posts)",
+      "notesInFlow": true
+    },
+    {
+      "id": "3dd4d999-10cb-44c0-932c-9412302d467a",
+      "name": "Record publication",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        -200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/publication",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ post_id: $('Check approvals').first().json.post_id, publish_method: 'direct', publish_status: $('Check approvals').first().json.scheduled ? 'scheduled' : 'published', platform_post_id: $json.post_id || (String($json.id).includes('_') ? $json.id : $env.FB_PAGE_ID + '_' + $json.id), published_at: $('Check approvals').first().json.scheduled_time || new Date().toISOString() }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "ec8ac008-a77f-4d0f-a463-de35f4242591",
+      "name": "Mark post published",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        -200
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/generated_post?post_id=eq.{{ $('Check approvals').first().json.post_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"approval_status\": \"published\" }",
+        "options": {}
+      }
+    },
+    {
+      "id": "461fd6ae-445d-4621-8558-42abf19dc63b",
+      "name": "Respond: posted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3380,
+        -200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, result: $('Check approvals').first().json.scheduled ? 'Scheduled on the store Facebook page.' : 'Posted to the store Facebook page.' }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "01f5143b-d385-42ee-82f7-df21be3e90f3",
+      "name": "Record failed publication",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/publication",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ post_id: $('Check approvals').first().json.post_id, publish_method: 'direct', publish_status: 'failed', error_message: String(($json.error && ($json.error.message || $json.error.description)) || 'Facebook rejected the post').slice(0, 500) }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "18b3e85b-b818-4eed-8b34-84e8c6add214",
+      "name": "Respond: failed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3120,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, result: 'Facebook refused the post. Details are saved in the publication log (FR-PS-05).' }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "03e83f33-6b05-447b-b8ff-4a45d0dd73bc",
+      "name": "Record export",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/publication",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ post_id: $json.post_id, publish_method: 'export', publish_status: 'exported', published_at: new Date().toISOString() }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "4bc4992b-da1b-4c5d-8d33-10ccfcc8d664",
+      "name": "Mark post exported",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2080,
+        400
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/generated_post?post_id=eq.{{ $('Check approvals').first().json.post_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"approval_status\": \"exported\" }",
+        "options": {}
+      }
+    },
+    {
+      "id": "0e6b152a-8ebb-4cc5-9a39-4a5d0b672a47",
+      "name": "Respond: exported",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2340,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, result: 'Export package ready for corporate.' }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Publish Requested": {
+      "main": [
+        [
+          {
+            "node": "Secret OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Secret OK?": {
+      "main": [
+        [
+          {
+            "node": "Get post",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get post": {
+      "main": [
+        [
+          {
+            "node": "Get approvals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get approvals": {
+      "main": [
+        [
+          {
+            "node": "Check approvals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check approvals": {
+      "main": [
+        [
+          {
+            "node": "Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Store Facebook page?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond: blocked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Facebook page?": {
+      "main": [
+        [
+          {
+            "node": "Has media?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has media?": {
+      "main": [
+        [
+          {
+            "node": "Sign media link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Facebook request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign media link": {
+      "main": [
+        [
+          {
+            "node": "Build Facebook request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Facebook request": {
+      "main": [
+        [
+          {
+            "node": "Facebook Graph API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facebook Graph API": {
+      "main": [
+        [
+          {
+            "node": "Record publication",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record failed publication",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record publication": {
+      "main": [
+        [
+          {
+            "node": "Mark post published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark post published": {
+      "main": [
+        [
+          {
+            "node": "Respond: posted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record failed publication": {
+      "main": [
+        [
+          {
+            "node": "Respond: failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record export": {
+      "main": [
+        [
+          {
+            "node": "Mark post exported",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark post exported": {
+      "main": [
+        [
+          {
+            "node": "Respond: exported",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

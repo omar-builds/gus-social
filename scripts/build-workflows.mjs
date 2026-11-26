@@ -288,3 +288,102 @@ fs.writeFileSync("n8n/workflows/wf2-route-approval.json", JSON.stringify({
   pinData: {}, meta: { templateCredsSetupCompleted: true }, tags: [],
 }, null, 2));
 console.log(`wf2-route-approval.json: ${wf2nodes.length} nodes`);
+
+// ======================= WF3 Publish or export =======================
+// Called from the Publish screen. Re-checks approvals (spec 6.5), then either posts to the store's
+// Facebook page (now or scheduled) or records an export package for corporate (BR-04, BR-13).
+const publishLib = fs.readFileSync("n8n/lib/publish.js", "utf8").replace(/if \(typeof module[\s\S]*$/, "");
+const code3 = (name, position, body, notes) =>
+  node(name, "n8n-nodes-base.code", 2, { mode: "runOnceForAllItems", jsCode: `${publishLib}\n// ---- ${name} ----\n${body.trim()}\n` }, position, { notes, notesInFlow: true });
+const BODY = "$('Publish Requested').first().json.body";
+const FB = "https://graph.facebook.com/v24.0";
+const respond3 = (name, position, expr) => node(name, "n8n-nodes-base.respondToWebhook", 1.1, { respondWith: "json", responseBody: `={{ JSON.stringify(${expr}) }}`, options: { responseCode: 200 } }, position);
+const ifNode = (name, position, left, operator) => node(name, "n8n-nodes-base.if", 2, {
+  conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "loose" }, combinator: "and",
+    conditions: [{ id: id(), leftValue: left, rightValue: "", operator }] }, options: {} }, position);
+
+const GATE = `
+const post = $('Get post').first().json;
+const approvals = $('Get approvals').all().map((i) => i.json).filter((a) => a.approval_tier);
+const body = ${BODY};
+const g = gate({ post, approvals, mode: body.publish_mode, scheduledTime: body.scheduled_time, now: Date.now() });
+const scheduled = body.publish_mode === 'scheduled';
+return [{ json: { ...g, post_id: post.post_id, platform: post.platform.name, scheduled,
+  scheduled_unix: scheduled ? Math.floor(new Date(body.scheduled_time).getTime() / 1000) : null,
+  scheduled_time: scheduled ? body.scheduled_time : null,
+  message: facebookMessage(post), media_path: post.media_path,
+  media_kind: post.media_path ? (/\\.(mp4|mov)$/i.test(post.media_path) ? 'video' : 'image') : null } }];`;
+
+const FB_REQUEST = `
+const g = $('Check approvals').first().json;
+const signed = $input.first().json.signedURL;
+const mediaUrl = signed ? $env.NEXT_PUBLIC_SUPABASE_URL + '/storage/v1' + signed : null;
+const schedule = g.scheduled ? { published: false, scheduled_publish_time: g.scheduled_unix } : {};
+let endpoint = 'feed', body = { message: g.message, ...schedule };
+if (mediaUrl && g.media_kind === 'image') { endpoint = 'photos'; body = { url: mediaUrl, caption: g.message, ...schedule }; }
+if (mediaUrl && g.media_kind === 'video') { endpoint = 'videos'; body = { file_url: mediaUrl, description: g.message, ...schedule }; }
+return [{ json: { endpoint, body } }];`;
+
+const wf3nodes = [
+  node("Publish Requested", "n8n-nodes-base.webhook", 2, { httpMethod: "POST", path: "publish", responseMode: "responseNode", options: {} }, pos(0, 1), { webhookId: id() }),
+  node("Secret OK?", "n8n-nodes-base.if", 2, {
+    conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "loose" }, combinator: "and",
+      conditions: [{ id: id(), leftValue: "={{ $json.headers['x-webhook-secret'] }}", rightValue: "={{ $env.N8N_WEBHOOK_SECRET }}", operator: { type: "string", operation: "equals" } }] },
+    options: {} }, pos(1, 1)),
+  node("Reject", "n8n-nodes-base.respondToWebhook", 1.1, { respondWith: "json", responseBody: '={ "error": "unauthorized" }', options: { responseCode: 401 } }, pos(2, 2)),
+  http("Get post", pos(2, 1), { url: `${SB}/generated_post?post_id=eq.{{ ${BODY}.post_id }}&select=*,platform:platform_id(name,account_type,direct_publish)` }),
+  http("Get approvals", pos(3, 1), { url: `${SB}/approval_record?post_id=eq.{{ ${BODY}.post_id }}&select=approval_tier,approval_action`, extra: { alwaysOutputData: true } }),
+  code3("Check approvals", pos(4, 1), GATE, "Spec 6.5: approved, store + corporate tiers, schedule window"),
+  ifNode("Allowed?", pos(5, 1), "={{ $json.ok }}", { type: "boolean", operation: "true", singleValue: true }),
+  respond3("Respond: blocked", pos(6, 3), "{ ok: false, result: $json.reason }"),
+  ifNode("Store Facebook page?", pos(6, 1), "={{ $json.route }}", { type: "string", operation: "equals" }),
+  ifNode("Has media?", pos(7, 0), "={{ $json.media_path }}", { type: "string", operation: "exists", singleValue: true }),
+  node("Sign media link", "n8n-nodes-base.httpRequest", 4.2, {
+    method: "POST", url: "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/storage/v1/object/sign/media/{{ $json.media_path }}",
+    sendHeaders: true, headerParameters: { parameters: sbHeaders }, sendBody: true, specifyBody: "json", jsonBody: '={ "expiresIn": 3600 }', options: {},
+  }, pos(8, -1), { notes: "1-hour link to the approved photo/video, signed here from the database path", notesInFlow: true }),
+  code3("Build Facebook request", pos(9, 0), FB_REQUEST, "feed / photos / videos, now or scheduled"),
+  node("Facebook Graph API", "n8n-nodes-base.httpRequest", 4.2, {
+    method: "POST", url: `=${FB}/{{ $env.FB_PAGE_ID }}/{{ $json.endpoint }}`,
+    sendHeaders: true, headerParameters: { parameters: [{ name: "Authorization", value: "=Bearer {{ $env.FB_PAGE_ACCESS_TOKEN }}" }] },
+    sendBody: true, specifyBody: "json", jsonBody: "={{ JSON.stringify($json.body) }}", options: { timeout: 60000 },
+  }, pos(10, 0), { onError: "continueErrorOutput", notes: "Store page token (pages_manage_posts)", notesInFlow: true }),
+  http("Record publication", pos(11, -1), { method: "POST", url: `${SB}/publication`,
+    headers: [{ name: "Prefer", value: "return=minimal" }],
+    body: `={{ JSON.stringify({ post_id: $('Check approvals').first().json.post_id, publish_method: 'direct', publish_status: $('Check approvals').first().json.scheduled ? 'scheduled' : 'published', platform_post_id: $json.post_id || (String($json.id).includes('_') ? $json.id : $env.FB_PAGE_ID + '_' + $json.id), published_at: $('Check approvals').first().json.scheduled_time || new Date().toISOString() }) }}` }),
+  http("Mark post published", pos(12, -1), { method: "PATCH", url: `${SB}/generated_post?post_id=eq.{{ $('Check approvals').first().json.post_id }}`, body: '={ "approval_status": "published" }' }),
+  respond3("Respond: posted", pos(13, -1), "{ ok: true, result: $('Check approvals').first().json.scheduled ? 'Scheduled on the store Facebook page.' : 'Posted to the store Facebook page.' }"),
+  http("Record failed publication", pos(11, 1), { method: "POST", url: `${SB}/publication`, headers: [{ name: "Prefer", value: "return=minimal" }],
+    body: `={{ JSON.stringify({ post_id: $('Check approvals').first().json.post_id, publish_method: 'direct', publish_status: 'failed', error_message: String(($json.error && ($json.error.message || $json.error.description)) || 'Facebook rejected the post').slice(0, 500) }) }}` }),
+  respond3("Respond: failed", pos(12, 1), "{ ok: false, result: 'Facebook refused the post. Details are saved in the publication log (FR-PS-05).' }"),
+  http("Record export", pos(7, 2), { method: "POST", url: `${SB}/publication`, headers: [{ name: "Prefer", value: "return=minimal" }],
+    body: `={{ JSON.stringify({ post_id: $json.post_id, publish_method: 'export', publish_status: 'exported', published_at: new Date().toISOString() }) }}` }),
+  http("Mark post exported", pos(8, 2), { method: "PATCH", url: `${SB}/generated_post?post_id=eq.{{ $('Check approvals').first().json.post_id }}`, body: '={ "approval_status": "exported" }' }),
+  respond3("Respond: exported", pos(9, 2), "{ ok: true, result: 'Export package ready for corporate.' }"),
+];
+// "Store Facebook page?" compares route to "facebook".
+wf3nodes.find((n) => n.name === "Store Facebook page?").parameters.conditions.conditions[0].rightValue = "facebook";
+const wf3connections = {
+  "Publish Requested": { main: [[link("Secret OK?")]] },
+  "Secret OK?": { main: [[link("Get post")], [link("Reject")]] },
+  "Get post": { main: [[link("Get approvals")]] },
+  "Get approvals": { main: [[link("Check approvals")]] },
+  "Check approvals": { main: [[link("Allowed?")]] },
+  "Allowed?": { main: [[link("Store Facebook page?")], [link("Respond: blocked")]] },
+  "Store Facebook page?": { main: [[link("Has media?")], [link("Record export")]] },
+  "Has media?": { main: [[link("Sign media link")], [link("Build Facebook request")]] },
+  "Sign media link": { main: [[link("Build Facebook request")]] },
+  "Build Facebook request": { main: [[link("Facebook Graph API")]] },
+  "Facebook Graph API": { main: [[link("Record publication")], [link("Record failed publication")]] },
+  "Record publication": { main: [[link("Mark post published")]] },
+  "Mark post published": { main: [[link("Respond: posted")]] },
+  "Record failed publication": { main: [[link("Respond: failed")]] },
+  "Record export": { main: [[link("Mark post exported")]] },
+  "Mark post exported": { main: [[link("Respond: exported")]] },
+};
+fs.writeFileSync("n8n/workflows/wf3-publish.json", JSON.stringify({
+  id: "wf3PublishExport1", name: "WF3 Publish or export", active: true, nodes: wf3nodes, connections: wf3connections,
+  settings: { executionOrder: "v1", saveDataSuccessExecution: "all", saveDataErrorExecution: "all" },
+  pinData: {}, meta: { templateCredsSetupCompleted: true }, tags: [],
+}, null, 2));
+console.log(`wf3-publish.json: ${wf3nodes.length} nodes`);

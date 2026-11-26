@@ -6,7 +6,7 @@ type Result = { ok: true; data: Record<string, unknown> } | { ok: false; reason:
 // Calls an n8n workflow through its webhook. The shared secret proves the call came from this dashboard.
 //  - "generate" (WF1) answers 202 at once and keeps working in the background.
 //  - "route-approval" (WF2) answers when the decision has been applied, with a result message.
-export async function callWorkflow(path: "generate" | "route-approval", body: Record<string, unknown>, timeoutMs = 15000): Promise<Result> {
+export async function callWorkflow(path: "generate" | "route-approval" | "publish", body: Record<string, unknown>, timeoutMs = 15000): Promise<Result> {
   try {
     const res = await fetch(`${serverEnv.N8N_BASE_URL}/webhook/${path}`, {
       method: "POST",

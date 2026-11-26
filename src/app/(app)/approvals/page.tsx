@@ -59,7 +59,7 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/approv
       {typeof params.done === "string" && (
         <p role="status" className="rounded-md border border-green-700 bg-green-50 px-4 py-3 font-semibold text-green-800">{params.done}</p>
       )}
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="rounded-lg border border-stone-300 bg-white p-3">
           <h2 className="px-1 pb-2 font-semibold">Waiting for you ({queue.length})</h2>
           {queue.length === 0 && <p className="px-1 py-4 text-sm text-stone-500">Nothing to review right now.</p>}
