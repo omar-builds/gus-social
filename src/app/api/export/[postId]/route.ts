@@ -20,7 +20,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/export/[postId]
   const platform = (post.platform as unknown as { name: string }).name;
 
   const { data: pub } = await supabase.from("publication").select("published_at").eq("post_id", postId).eq("publish_method", "export").order("publication_id", { ascending: false }).limit(1);
-  const best = { instagram: "12:00 PM", tiktok: "7:00 PM", youtube: "6:00 PM" }[platform] ?? "12:00 PM";
+  const best = { instagram: "12:00 PM", tiktok: "5:00 PM", youtube: "6:00 PM" }[platform] ?? "12:00 PM";
   const lines = [
     `Gus's Kennesaw · ${platform.toUpperCase()} post (approved by the store manager and corporate)`,
     "",

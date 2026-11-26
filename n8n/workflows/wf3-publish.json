@@ -4,7 +4,7 @@
   "active": true,
   "nodes": [
     {
-      "id": "9a786097-c771-42b5-9079-b1e5e9127c11",
+      "id": "dc6c4b98-6c46-405c-b67c-28a3629dd04a",
       "name": "Publish Requested",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -18,10 +18,10 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "webhookId": "15272412-2b6a-4c8a-b83a-70d6e327a1cb"
+      "webhookId": "c3087424-68fc-4c25-a5fa-7300d01db447"
     },
     {
-      "id": "4c7d6b2d-57db-46c8-b29b-13d4cf969b34",
+      "id": "3993b201-2d07-4dfe-883f-a688c009de49",
       "name": "Secret OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -39,7 +39,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "5f2da5a3-b657-4724-8c92-6bc8687cb0d6",
+              "id": "fdce0a4e-5cf5-49d1-8f93-ae9860a44926",
               "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
               "rightValue": "={{ $env.N8N_WEBHOOK_SECRET }}",
               "operator": {
@@ -53,7 +53,7 @@
       }
     },
     {
-      "id": "b2f94985-6ea6-4537-acf0-0f4503e8f1af",
+      "id": "34929cf3-1491-4f98-88a9-a153180642e1",
       "name": "Reject",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -70,7 +70,7 @@
       }
     },
     {
-      "id": "b39d2175-c790-4d4d-8c31-6fbab7f46645",
+      "id": "da81b58e-263d-47e1-a572-af3f027806e9",
       "name": "Get post",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -98,7 +98,7 @@
       }
     },
     {
-      "id": "39905109-d995-4452-824e-149f4c72c19c",
+      "id": "ea61d8f4-a750-44a1-809d-440776de281c",
       "name": "Get approvals",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -127,7 +127,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "c2f5c274-069c-46a4-a9bb-b3c73f767fe1",
+      "id": "87902020-511f-4f9f-8968-a3a006c7d787",
       "name": "Check approvals",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -137,13 +137,13 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Publish/export rules shared by the n8n WF3 Code node and the unit tests (process spec 6.5).\n// The gate re-checks approvals from the database right before anything leaves the system (BR-01..04).\n\n// Facebook only accepts scheduled posts between 10 minutes and 30 days out.\nconst MIN_SCHEDULE_MS = 10 * 60 * 1000;\nconst MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000;\n\nfunction needsCorporate(post) {\n  return Boolean(post.uses_brand_assets) || post.platform.account_type === \"corporate\";\n}\n\n// approvals: every approval_record for this post. Returns { ok } or { ok: false, reason }.\nfunction gate({ post, approvals, mode, scheduledTime, now }) {\n  if (post.approval_status !== \"approved\") return { ok: false, reason: `This post isn't approved (it is ${post.approval_status}).` };\n  const has = (tier) => approvals.some((a) => a.approval_tier === tier && (a.approval_action === \"approve\" || a.approval_action === \"edit\"));\n  if (!has(\"store\")) return { ok: false, reason: \"No store-manager approval on record (BR-01, BR-02).\" };\n  if (needsCorporate(post) && !has(\"corporate\")) return { ok: false, reason: \"Waiting on corporate review (BR-03).\" };\n  if (post.platform.direct_publish && mode === \"scheduled\") {\n    const t = new Date(scheduledTime).getTime();\n    if (!Number.isFinite(t)) return { ok: false, reason: \"Pick a date and time to schedule.\" };\n    if (t - now < MIN_SCHEDULE_MS) return { ok: false, reason: \"Facebook needs scheduled posts to be at least 10 minutes out.\" };\n    if (t - now > MAX_SCHEDULE_MS) return { ok: false, reason: \"Facebook only schedules up to 30 days ahead.\" };\n  }\n  return { ok: true, route: post.platform.direct_publish ? \"facebook\" : \"export\" };\n}\n\n// The text that goes on Facebook: caption, then the call to action if the caption doesn't already say it, then hashtags.\nfunction facebookMessage(post) {\n  const cta = (post.cta_text || \"\").trim();\n  const inCaption = cta && post.caption_text.toLowerCase().includes(cta.toLowerCase().replace(/[.!]+$/, \"\"));\n  return [post.caption_text.trim(), inCaption ? null : cta, post.hashtags || null].filter(Boolean).join(\"\\n\\n\");\n}\n\n// Suggested posting time for the export package, in store time (refined by the M3B posting plan).\nconst BEST_HOUR = { instagram: 12, tiktok: 19, youtube: 18, facebook: 11 };\nfunction recommendedTime(platform, now) {\n  const d = new Date(now + 24 * 60 * 60 * 1000);\n  const day = d.toISOString().slice(0, 10);\n  return `${day} ${String(BEST_HOUR[platform] || 12).padStart(2, \"0\")}:00 (Eastern)`;\n}\n\n\n// ---- Check approvals ----\nconst post = $('Get post').first().json;\nconst approvals = $('Get approvals').all().map((i) => i.json).filter((a) => a.approval_tier);\nconst body = $('Publish Requested').first().json.body;\nconst g = gate({ post, approvals, mode: body.publish_mode, scheduledTime: body.scheduled_time, now: Date.now() });\nconst scheduled = body.publish_mode === 'scheduled';\nreturn [{ json: { ...g, post_id: post.post_id, platform: post.platform.name, scheduled,\n  scheduled_unix: scheduled ? Math.floor(new Date(body.scheduled_time).getTime() / 1000) : null,\n  scheduled_time: scheduled ? body.scheduled_time : null,\n  message: facebookMessage(post), media_path: post.media_path,\n  media_kind: post.media_path ? (/\\.(mp4|mov)$/i.test(post.media_path) ? 'video' : 'image') : null } }];\n"
+        "jsCode": "// Publish/export rules shared by the n8n WF3 Code node and the unit tests (process spec 6.5).\n// The gate re-checks approvals from the database right before anything leaves the system (BR-01..04).\n\n// Facebook only accepts scheduled posts between 10 minutes and 30 days out.\nconst MIN_SCHEDULE_MS = 10 * 60 * 1000;\nconst MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000;\n\nfunction needsCorporate(post) {\n  return Boolean(post.uses_brand_assets) || post.platform.account_type === \"corporate\";\n}\n\n// approvals: every approval_record for this post. Returns { ok } or { ok: false, reason }.\nfunction gate({ post, approvals, mode, scheduledTime, now }) {\n  if (post.approval_status !== \"approved\") return { ok: false, reason: `This post isn't approved (it is ${post.approval_status}).` };\n  const has = (tier) => approvals.some((a) => a.approval_tier === tier && (a.approval_action === \"approve\" || a.approval_action === \"edit\"));\n  if (!has(\"store\")) return { ok: false, reason: \"No store-manager approval on record (BR-01, BR-02).\" };\n  if (needsCorporate(post) && !has(\"corporate\")) return { ok: false, reason: \"Waiting on corporate review (BR-03).\" };\n  if (post.platform.direct_publish && mode === \"scheduled\") {\n    const t = new Date(scheduledTime).getTime();\n    if (!Number.isFinite(t)) return { ok: false, reason: \"Pick a date and time to schedule.\" };\n    if (t - now < MIN_SCHEDULE_MS) return { ok: false, reason: \"Facebook needs scheduled posts to be at least 10 minutes out.\" };\n    if (t - now > MAX_SCHEDULE_MS) return { ok: false, reason: \"Facebook only schedules up to 30 days ahead.\" };\n  }\n  return { ok: true, route: post.platform.direct_publish ? \"facebook\" : \"export\" };\n}\n\n// The text that goes on Facebook: caption, then the call to action if the caption doesn't already say it, then hashtags.\nfunction facebookMessage(post) {\n  const cta = (post.cta_text || \"\").trim();\n  const inCaption = cta && post.caption_text.toLowerCase().includes(cta.toLowerCase().replace(/[.!]+$/, \"\"));\n  return [post.caption_text.trim(), inCaption ? null : cta, post.hashtags || null].filter(Boolean).join(\"\\n\\n\");\n}\n\n// Suggested posting time for the export package, in store time (refined by the M3B posting plan).\nconst BEST_HOUR = { instagram: 12, tiktok: 17, youtube: 18, facebook: 10 }; // research: FB 9-11am, IG 11am-1pm, TikTok 2-6pm (store closes ~9 PM)\nfunction recommendedTime(platform, now) {\n  const d = new Date(now + 24 * 60 * 60 * 1000);\n  const day = d.toISOString().slice(0, 10);\n  return `${day} ${String(BEST_HOUR[platform] || 12).padStart(2, \"0\")}:00 (Eastern)`;\n}\n\n\n// ---- Check approvals ----\nconst post = $('Get post').first().json;\nconst approvals = $('Get approvals').all().map((i) => i.json).filter((a) => a.approval_tier);\nconst body = $('Publish Requested').first().json.body;\nconst g = gate({ post, approvals, mode: body.publish_mode, scheduledTime: body.scheduled_time, now: Date.now() });\nconst scheduled = body.publish_mode === 'scheduled';\nreturn [{ json: { ...g, post_id: post.post_id, platform: post.platform.name, scheduled,\n  scheduled_unix: scheduled ? Math.floor(new Date(body.scheduled_time).getTime() / 1000) : null,\n  scheduled_time: scheduled ? body.scheduled_time : null,\n  message: facebookMessage(post), media_path: post.media_path,\n  media_kind: post.media_path ? (/\\.(mp4|mov)$/i.test(post.media_path) ? 'video' : 'image') : null } }];\n"
       },
       "notes": "Spec 6.5: approved, store + corporate tiers, schedule window",
       "notesInFlow": true
     },
     {
-      "id": "1b1bdb67-1d82-4066-aaf8-88c6e73bae03",
+      "id": "114e843d-fed8-4860-83fb-752a37d263b1",
       "name": "Allowed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -161,7 +161,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "95f7d53f-36ec-44f2-8901-211bcf556ccf",
+              "id": "e854ed8e-4580-4bf1-8d45-5b13acf5d8d6",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -176,7 +176,7 @@
       }
     },
     {
-      "id": "a4958da5-f376-45dc-a5d2-52db1eceec15",
+      "id": "153bbdc5-bab1-4443-af53-9a7560e6424d",
       "name": "Respond: blocked",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -193,7 +193,7 @@
       }
     },
     {
-      "id": "c2391d20-bd5a-42eb-899d-c2ed54d6898b",
+      "id": "05a4921d-1dec-4762-81e8-67d39d590ea1",
       "name": "Store Facebook page?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -211,7 +211,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "3ab3244b-ca84-40b5-bd47-85616a781832",
+              "id": "05a47d49-4870-411a-ad50-9d023f1397bf",
               "leftValue": "={{ $json.route }}",
               "rightValue": "facebook",
               "operator": {
@@ -225,7 +225,7 @@
       }
     },
     {
-      "id": "788f3399-c43f-4edc-9852-76973805c678",
+      "id": "e25d3423-29f0-49b2-9b12-b5010790a70b",
       "name": "Has media?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -243,7 +243,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "58b0e721-b5bf-4b00-a9fc-5c74cbffd7e4",
+              "id": "101ae8d8-56db-4107-a47f-e8d43c36e39e",
               "leftValue": "={{ $json.media_path }}",
               "rightValue": "",
               "operator": {
@@ -258,7 +258,7 @@
       }
     },
     {
-      "id": "32965744-be04-47e1-a712-6087efcd67d8",
+      "id": "9c47a6c6-5a16-4b33-8c14-6cdafc581858",
       "name": "Sign media link",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -291,7 +291,7 @@
       "notesInFlow": true
     },
     {
-      "id": "ccd1ac6f-3abe-4096-afea-2e291d935701",
+      "id": "d1de5bf1-1043-4eea-9c6b-29e93874d6d9",
       "name": "Build Facebook request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -301,13 +301,13 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Publish/export rules shared by the n8n WF3 Code node and the unit tests (process spec 6.5).\n// The gate re-checks approvals from the database right before anything leaves the system (BR-01..04).\n\n// Facebook only accepts scheduled posts between 10 minutes and 30 days out.\nconst MIN_SCHEDULE_MS = 10 * 60 * 1000;\nconst MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000;\n\nfunction needsCorporate(post) {\n  return Boolean(post.uses_brand_assets) || post.platform.account_type === \"corporate\";\n}\n\n// approvals: every approval_record for this post. Returns { ok } or { ok: false, reason }.\nfunction gate({ post, approvals, mode, scheduledTime, now }) {\n  if (post.approval_status !== \"approved\") return { ok: false, reason: `This post isn't approved (it is ${post.approval_status}).` };\n  const has = (tier) => approvals.some((a) => a.approval_tier === tier && (a.approval_action === \"approve\" || a.approval_action === \"edit\"));\n  if (!has(\"store\")) return { ok: false, reason: \"No store-manager approval on record (BR-01, BR-02).\" };\n  if (needsCorporate(post) && !has(\"corporate\")) return { ok: false, reason: \"Waiting on corporate review (BR-03).\" };\n  if (post.platform.direct_publish && mode === \"scheduled\") {\n    const t = new Date(scheduledTime).getTime();\n    if (!Number.isFinite(t)) return { ok: false, reason: \"Pick a date and time to schedule.\" };\n    if (t - now < MIN_SCHEDULE_MS) return { ok: false, reason: \"Facebook needs scheduled posts to be at least 10 minutes out.\" };\n    if (t - now > MAX_SCHEDULE_MS) return { ok: false, reason: \"Facebook only schedules up to 30 days ahead.\" };\n  }\n  return { ok: true, route: post.platform.direct_publish ? \"facebook\" : \"export\" };\n}\n\n// The text that goes on Facebook: caption, then the call to action if the caption doesn't already say it, then hashtags.\nfunction facebookMessage(post) {\n  const cta = (post.cta_text || \"\").trim();\n  const inCaption = cta && post.caption_text.toLowerCase().includes(cta.toLowerCase().replace(/[.!]+$/, \"\"));\n  return [post.caption_text.trim(), inCaption ? null : cta, post.hashtags || null].filter(Boolean).join(\"\\n\\n\");\n}\n\n// Suggested posting time for the export package, in store time (refined by the M3B posting plan).\nconst BEST_HOUR = { instagram: 12, tiktok: 19, youtube: 18, facebook: 11 };\nfunction recommendedTime(platform, now) {\n  const d = new Date(now + 24 * 60 * 60 * 1000);\n  const day = d.toISOString().slice(0, 10);\n  return `${day} ${String(BEST_HOUR[platform] || 12).padStart(2, \"0\")}:00 (Eastern)`;\n}\n\n\n// ---- Build Facebook request ----\nconst g = $('Check approvals').first().json;\nconst signed = $input.first().json.signedURL;\nconst mediaUrl = signed ? $env.NEXT_PUBLIC_SUPABASE_URL + '/storage/v1' + signed : null;\nconst schedule = g.scheduled ? { published: false, scheduled_publish_time: g.scheduled_unix } : {};\nlet endpoint = 'feed', body = { message: g.message, ...schedule };\nif (mediaUrl && g.media_kind === 'image') { endpoint = 'photos'; body = { url: mediaUrl, caption: g.message, ...schedule }; }\nif (mediaUrl && g.media_kind === 'video') { endpoint = 'videos'; body = { file_url: mediaUrl, description: g.message, ...schedule }; }\nreturn [{ json: { endpoint, body } }];\n"
+        "jsCode": "// Publish/export rules shared by the n8n WF3 Code node and the unit tests (process spec 6.5).\n// The gate re-checks approvals from the database right before anything leaves the system (BR-01..04).\n\n// Facebook only accepts scheduled posts between 10 minutes and 30 days out.\nconst MIN_SCHEDULE_MS = 10 * 60 * 1000;\nconst MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000;\n\nfunction needsCorporate(post) {\n  return Boolean(post.uses_brand_assets) || post.platform.account_type === \"corporate\";\n}\n\n// approvals: every approval_record for this post. Returns { ok } or { ok: false, reason }.\nfunction gate({ post, approvals, mode, scheduledTime, now }) {\n  if (post.approval_status !== \"approved\") return { ok: false, reason: `This post isn't approved (it is ${post.approval_status}).` };\n  const has = (tier) => approvals.some((a) => a.approval_tier === tier && (a.approval_action === \"approve\" || a.approval_action === \"edit\"));\n  if (!has(\"store\")) return { ok: false, reason: \"No store-manager approval on record (BR-01, BR-02).\" };\n  if (needsCorporate(post) && !has(\"corporate\")) return { ok: false, reason: \"Waiting on corporate review (BR-03).\" };\n  if (post.platform.direct_publish && mode === \"scheduled\") {\n    const t = new Date(scheduledTime).getTime();\n    if (!Number.isFinite(t)) return { ok: false, reason: \"Pick a date and time to schedule.\" };\n    if (t - now < MIN_SCHEDULE_MS) return { ok: false, reason: \"Facebook needs scheduled posts to be at least 10 minutes out.\" };\n    if (t - now > MAX_SCHEDULE_MS) return { ok: false, reason: \"Facebook only schedules up to 30 days ahead.\" };\n  }\n  return { ok: true, route: post.platform.direct_publish ? \"facebook\" : \"export\" };\n}\n\n// The text that goes on Facebook: caption, then the call to action if the caption doesn't already say it, then hashtags.\nfunction facebookMessage(post) {\n  const cta = (post.cta_text || \"\").trim();\n  const inCaption = cta && post.caption_text.toLowerCase().includes(cta.toLowerCase().replace(/[.!]+$/, \"\"));\n  return [post.caption_text.trim(), inCaption ? null : cta, post.hashtags || null].filter(Boolean).join(\"\\n\\n\");\n}\n\n// Suggested posting time for the export package, in store time (refined by the M3B posting plan).\nconst BEST_HOUR = { instagram: 12, tiktok: 17, youtube: 18, facebook: 10 }; // research: FB 9-11am, IG 11am-1pm, TikTok 2-6pm (store closes ~9 PM)\nfunction recommendedTime(platform, now) {\n  const d = new Date(now + 24 * 60 * 60 * 1000);\n  const day = d.toISOString().slice(0, 10);\n  return `${day} ${String(BEST_HOUR[platform] || 12).padStart(2, \"0\")}:00 (Eastern)`;\n}\n\n\n// ---- Build Facebook request ----\nconst g = $('Check approvals').first().json;\nconst signed = $input.first().json.signedURL;\nconst mediaUrl = signed ? $env.NEXT_PUBLIC_SUPABASE_URL + '/storage/v1' + signed : null;\nconst schedule = g.scheduled ? { published: false, scheduled_publish_time: g.scheduled_unix } : {};\nlet endpoint = 'feed', body = { message: g.message, ...schedule };\nif (mediaUrl && g.media_kind === 'image') { endpoint = 'photos'; body = { url: mediaUrl, caption: g.message, ...schedule }; }\nif (mediaUrl && g.media_kind === 'video') { endpoint = 'videos'; body = { file_url: mediaUrl, description: g.message, ...schedule }; }\nreturn [{ json: { endpoint, body } }];\n"
       },
       "notes": "feed / photos / videos, now or scheduled",
       "notesInFlow": true
     },
     {
-      "id": "3d6d2b27-03b1-42e1-b3da-f7e0c9ac417b",
+      "id": "2662c82d-26f3-4ad2-aae2-ead506f06354",
       "name": "Facebook Graph API",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -339,7 +339,7 @@
       "notesInFlow": true
     },
     {
-      "id": "8ac26ae5-b274-4350-a772-f604d057e988",
+      "id": "b6bc5211-e952-453b-ab27-d44075229ac3",
       "name": "Record publication",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -374,7 +374,7 @@
       }
     },
     {
-      "id": "d51b6900-c44d-4dd8-93ab-b24a792cfc05",
+      "id": "27f3747e-33d2-4b0f-a3c8-e5507d0609e3",
       "name": "Mark post published",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -405,7 +405,7 @@
       }
     },
     {
-      "id": "155888bd-f838-47f5-b399-b6dc41f82d5d",
+      "id": "01132284-a725-477f-95c6-651b73450b57",
       "name": "Respond: posted",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -422,7 +422,7 @@
       }
     },
     {
-      "id": "f1ae5270-0743-4e0e-952d-6ae2bb7343ba",
+      "id": "d36026d1-6e2d-4a7e-b835-d5c535caceae",
       "name": "Record failed publication",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -457,7 +457,7 @@
       }
     },
     {
-      "id": "13ee1a4e-e311-4a24-bb7d-c838ec070885",
+      "id": "ab031586-8f30-457a-8cc9-bc1bfbe2c9b3",
       "name": "Respond: failed",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -474,7 +474,7 @@
       }
     },
     {
-      "id": "fb9da14d-9ca3-4cf6-ab89-e57a8c42e746",
+      "id": "af355719-b79d-4382-b4e5-1638a3e49a2e",
       "name": "Record export",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -509,7 +509,7 @@
       }
     },
     {
-      "id": "198a19c9-2257-4d39-8b71-4db9f71f3be6",
+      "id": "22b92781-86f9-4fe1-9f65-ef24af4a3130",
       "name": "Mark post exported",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -540,7 +540,7 @@
       }
     },
     {
-      "id": "ba615359-457b-41f6-8cdd-ce768a625a67",
+      "id": "aefd96ac-58fb-46f6-bb78-076e4dc975c2",
       "name": "Respond: exported",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,

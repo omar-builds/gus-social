@@ -36,6 +36,7 @@ const BRAND_FACTS = [
   "A Bonner family recipe from Mason, Tennessee, served since 1953; it grew into a Memphis tradition.",
   "Chicken is hand-battered, made to order, and fresh, never frozen. One original flavor: Southern spicy, with heat that builds but isn't painful.",
   "Sides are made in-house and lean a little sweet to balance the spice. Fan favorites you may name: baked beans, fried pickles, chess pie, chocolate chess pie, sweet tea.",
+  "Use exact menu names: 2 Piece or 3 Piece Dark or White plate, 3 Piece Wing, Half Chicken Plate, Tenders. Plates come with two sides and white bread.",
   "Brand lines to use sparingly, at most one per post: \"World Famous\", \"Since 1953\", \"Quality food, served fast\", \"Leave Happy\", \"bringing people together, one piece of chicken at a time\".",
 ];
 

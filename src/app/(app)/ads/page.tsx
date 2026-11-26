@@ -23,7 +23,8 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   completed: { label: "Completed", tone: "border-stone-500 text-stone-700" },
   declined: { label: "Declined", tone: "border-red-700 text-red-700" },
 };
-const OBJECTIVE: Record<string, string> = { store_traffic: "Store visits", local_awareness: "Local awareness" };
+// Meta's Store Traffic objective needs several locations, so one store runs these as Traffic or Reach ads.
+const OBJECTIVE: Record<string, string> = { store_traffic: "Store visits (Traffic ad)", local_awareness: "Local awareness (Reach ad)" };
 
 function monthAfter(first: string): string {
   const d = new Date(`${first}T12:00:00Z`);

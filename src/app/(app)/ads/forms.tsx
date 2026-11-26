@@ -50,8 +50,8 @@ export function BoostForm({ publicationId, today, capLeft, open }: { publication
           </label>
           <label className="text-xs text-stone-600">Goal
             <select name="ad_objective" defaultValue="store_traffic" className="mt-1 block rounded-md border border-stone-400 bg-white px-2 py-1.5">
-              <option value="store_traffic">Get people to the store</option>
-              <option value="local_awareness">Local awareness</option>
+              <option value="store_traffic">Get people to the store (clicks for directions)</option>
+              <option value="local_awareness">Local awareness (reach nearby people)</option>
             </select>
           </label>
         </div>

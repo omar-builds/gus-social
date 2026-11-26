@@ -32,7 +32,7 @@ function facebookMessage(post) {
 }
 
 // Suggested posting time for the export package, in store time (refined by the M3B posting plan).
-const BEST_HOUR = { instagram: 12, tiktok: 19, youtube: 18, facebook: 11 };
+const BEST_HOUR = { instagram: 12, tiktok: 17, youtube: 18, facebook: 10 }; // research: FB 9-11am, IG 11am-1pm, TikTok 2-6pm (store closes ~9 PM)
 function recommendedTime(platform, now) {
   const d = new Date(now + 24 * 60 * 60 * 1000);
   const day = d.toISOString().slice(0, 10);
