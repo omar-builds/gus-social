@@ -48,7 +48,9 @@ export function PlatformCard({ platform, accountType, drafts, media }: { platfor
         )}
         <p className="mt-2 text-xs text-stone-500">
           Written by {AI_LABEL[draft.ai_service] ?? draft.ai_service}
-          {draft.version_no > 1 ? ` · version ${draft.version_no}, rewritten after the automatic check` : ""}
+          {draft.auto_revised ? ", fixed after the automatic check" : ""}
+          {draft.version_no > 1 ? ` · regenerated, round ${draft.version_no}` : ""}
+          {draft.approval_status !== "pending_store" ? ` · ${draft.approval_status.replace("_", " ")}` : ""}
         </p>
       </div>
     </section>

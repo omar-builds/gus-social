@@ -6,7 +6,7 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 export type PlatformName = Tables<"platform">["name"];
 export type Draft = Pick<Tables<"generated_post">,
   "post_id" | "variant" | "version_no" | "caption_text" | "hook_text" | "hashtags" | "yt_title" | "yt_description" |
-  "cta_text" | "ai_service" | "uses_brand_assets" | "approval_status" | "rule_issues" | "media_path" | "created_at">;
+  "cta_text" | "ai_service" | "uses_brand_assets" | "approval_status" | "rule_issues" | "media_path" | "created_at" | "auto_revised" | "regen_count">;
 export type PlatformDrafts = { platform: PlatformName; accountType: string; drafts: Draft[] };
 export type MediaLink = { url: string; kind: "image" | "video" };
 
@@ -24,7 +24,7 @@ export async function loadSubmission(supabase: Supabase, contentId: number) {
 
   const { data: rows } = await supabase
     .from("generated_post")
-    .select("post_id, variant, version_no, caption_text, hook_text, hashtags, yt_title, yt_description, cta_text, ai_service, uses_brand_assets, approval_status, rule_issues, media_path, created_at, platform:platform_id(name, account_type)")
+    .select("post_id, variant, version_no, caption_text, hook_text, hashtags, yt_title, yt_description, cta_text, ai_service, uses_brand_assets, approval_status, rule_issues, media_path, created_at, auto_revised, regen_count, platform:platform_id(name, account_type)")
     .eq("content_id", contentId)
     .order("version_no", { ascending: false })
     .order("variant");

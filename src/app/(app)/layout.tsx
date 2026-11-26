@@ -6,7 +6,7 @@ import { signOut } from "../login/actions";
 const NAV: { href: string; label: string; roles: Role[]; ready: boolean }[] = [
   { href: "/", label: "Home", roles: ["store_manager", "corporate_reviewer", "system_admin"], ready: true },
   { href: "/create", label: "Create", roles: ["store_manager"], ready: true },
-  { href: "/approvals", label: "Approvals", roles: ["store_manager", "corporate_reviewer"], ready: false },
+  { href: "/approvals", label: "Approvals", roles: ["store_manager", "corporate_reviewer"], ready: true },
   { href: "/publish", label: "Publish", roles: ["store_manager"], ready: false },
   { href: "/ads", label: "Paid Ads", roles: ["store_manager", "corporate_reviewer"], ready: false },
 ];

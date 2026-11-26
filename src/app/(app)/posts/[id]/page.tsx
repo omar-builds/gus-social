@@ -61,7 +61,7 @@ export default async function ReviewPage({ params }: PageProps<"/posts/[id]">) {
       {!writing && platforms.length > 0 && user.user_role === "store_manager" && (
         <div className="flex flex-wrap justify-between gap-3">
           <Link href="/" className="rounded-md border border-stone-900 bg-white px-5 py-3 font-semibold">← Back to Home</Link>
-          <span className="rounded-md bg-stone-300 px-6 py-3 font-semibold text-stone-600" title="The Approval screen is the next build step">Send to approval → (Step 1.4)</span>
+          <Link href={`/approvals?content=${content.content_id}`} className="rounded-md bg-stone-900 px-6 py-3 font-semibold text-white">Go to approval →</Link>
         </div>
       )}
     </div>

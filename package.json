@@ -12,8 +12,8 @@
     "db:seed": "node --env-file=.env.local scripts/seed.mjs",
     "db:types": "node --env-file=.env.local scripts/gen-types.mjs",
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
-    "n8n:deploy": "node scripts/build-workflows.mjs && node --env-file=.env.local scripts/n8n-cli.mjs import:workflow --input=n8n/workflows/wf1-generate.json && node --env-file=.env.local scripts/n8n-cli.mjs publish:workflow --id=wf1GenerateGus01",
-    "test:logic": "node --test n8n/lib/generate.test.mjs",
+    "n8n:deploy": "node scripts/build-workflows.mjs && node --env-file=.env.local scripts/n8n-cli.mjs import:workflow --separate --input=n8n/workflows && node --env-file=.env.local scripts/n8n-cli.mjs publish:workflow --id=wf1GenerateGus01 && node --env-file=.env.local scripts/n8n-cli.mjs publish:workflow --id=wf2RouteApproval1",
+    "test:logic": "node --test n8n/lib/generate.test.mjs n8n/lib/decide.test.mjs",
     "test:generate": "node --env-file=.env.local scripts/test-generate.mjs"
   },
   "dependencies": {

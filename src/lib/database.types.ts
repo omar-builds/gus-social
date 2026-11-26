@@ -406,6 +406,7 @@ export type Database = {
           approval_status: "pending_store" | "pending_corporate" | "approved" | "rejected" | "published" | "exported";
           created_at: string;
           rule_issues: string[];
+          auto_revised: boolean;
         };
         Insert: {
           post_id?: number;
@@ -426,6 +427,7 @@ export type Database = {
           approval_status?: "pending_store" | "pending_corporate" | "approved" | "rejected" | "published" | "exported";
           created_at?: string;
           rule_issues?: string[];
+          auto_revised?: boolean;
         };
         Update: {
           post_id?: number;
@@ -446,6 +448,7 @@ export type Database = {
           approval_status?: "pending_store" | "pending_corporate" | "approved" | "rejected" | "published" | "exported";
           created_at?: string;
           rule_issues?: string[];
+          auto_revised?: boolean;
         };
         Relationships: [
           { foreignKeyName: "generated_post_content_id_fkey"; columns: ["content_id"]; isOneToOne: false; referencedRelation: "content"; referencedColumns: ["content_id"] },

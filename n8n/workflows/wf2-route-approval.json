@@ -1,0 +1,462 @@
+{
+  "id": "wf2RouteApproval1",
+  "name": "WF2 Route approval decision",
+  "active": true,
+  "nodes": [
+    {
+      "id": "58b27d90-f8c9-42fb-b6b8-d2702917cdfa",
+      "name": "Decision Recorded",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "route-approval",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "77db20d0-fcdd-4030-8b27-660c3aa91373"
+    },
+    {
+      "id": "53accd40-1d3f-4e4a-96de-5208a4214ba8",
+      "name": "Secret OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        260,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "569d48ba-5e10-461a-8c12-edcc1d737646",
+              "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
+              "rightValue": "={{ $env.N8N_WEBHOOK_SECRET }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cdb6b0c2-c722-44e4-bb9d-89addf2e932b",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"error\": \"unauthorized\" }",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "9647ca01-eb6b-49ee-959c-4f432b0337b1",
+      "name": "Get post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/generated_post?post_id=eq.{{ $('Decision Recorded').first().json.body.post_id }}&select=*,platform:platform_id(name,account_type),content:content_id(content_id,consent_record(consent_state))",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ebc593d3-73d9-4923-b118-59f1d71ab7f5",
+      "name": "Get latest decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/approval_record?post_id=eq.{{ $('Decision Recorded').first().json.body.post_id }}&order=decided_at.desc,approval_id.desc&limit=1",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9ad4edd9-a276-49af-a89a-fa642042d873",
+      "name": "Apply decision rules",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Approval routing rules shared by the n8n WF2 Code node and the unit tests.\n// Spec 6.1 (Apply Store Decision) + spec 6.2 (Route for Brand Review) + spec 3.4 (Corporate Decision).\n// Input: the post being decided, its latest approval_record, and the content's consent records.\n// Output: what statuses to write and whether to ask WF1 for a new version. Never publishes anything (BR-01).\n\nconst MAX_REGENERATE = 3;\n\n// BR-03 / BR-04: brand use or a corporate-controlled account needs corporate sign-off.\nfunction needsCorporate(post) {\n  return Boolean(post.uses_brand_assets) || post.platform.account_type === \"corporate\";\n}\n\nfunction decide({ post, decision, consents }) {\n  const tier = decision.approval_tier;\n  const action = decision.approval_action;\n  const expected = tier === \"store\" ? \"pending_store\" : \"pending_corporate\";\n  if (post.approval_status !== expected)\n    return { blocked: true, result: `This post is no longer waiting on the ${tier} tier (it is ${post.approval_status}).` };\n\n  const regenerate = () => {\n    if ((post.regen_count || 0) >= MAX_REGENERATE)\n      return { blocked: true, result: `Already regenerated ${MAX_REGENERATE} times. Edit it or reject it instead.` };\n    return {\n      blocked: false, chosen: \"rejected\", others: \"rejected\",\n      regenerate: { content_id: post.content_id, platform: post.platform.name, feedback: decision.reviewer_feedback || \"\" },\n      result: \"Sent back to the AI with your feedback. A new version will appear shortly.\",\n    };\n  };\n\n  if (tier === \"store\") {\n    if (action === \"approve\" || action === \"edit\") {\n      // BR-06: no approving content that shows an employee without signed consent.\n      if (consents.some((c) => c.consent_state !== \"on_file\"))\n        return { blocked: true, result: \"An employee in this post has no signed consent on file (BR-06).\" };\n      if (needsCorporate(post))\n        return { blocked: false, chosen: \"pending_corporate\", others: \"rejected\", result: \"Approved. It now goes to corporate for brand review.\" };\n      return { blocked: false, chosen: \"approved\", others: \"rejected\", result: \"Approved. It's ready to publish.\" };\n    }\n    if (action === \"regenerate\") return regenerate();\n    if (action === \"reject\") return { blocked: false, chosen: \"rejected\", others: \"rejected\", result: \"Rejected. Nothing will be posted.\" };\n  }\n\n  if (tier === \"corporate\") {\n    if (action === \"approve\") return { blocked: false, chosen: \"approved\", others: \"rejected\", result: \"Corporate approved. It's ready to publish.\" };\n    if (action === \"regenerate\") return regenerate(); // \"return for modification\" (spec 3.4)\n    if (action === \"reject\") return { blocked: false, chosen: \"rejected\", others: \"rejected\", result: \"Corporate rejected it. Nothing will be posted.\" };\n    return { blocked: true, result: \"Corporate reviewers can approve, return, or reject.\" };\n  }\n  return { blocked: true, result: `Unknown decision: ${tier} ${action}` };\n}\n\n\n// ---- Apply decision rules ----\nconst post = $('Get post').first().json;\nconst decision = $('Get latest decision').first().json;\nconst consents = (post.content && post.content.consent_record) || [];\nif (!decision || !decision.approval_tier) return [{ json: { blocked: true, result: 'No decision recorded for this post.' } }];\nconst r = decide({ post, decision, consents });\nreturn [{ json: { ...r, post_id: post.post_id, content_id: post.content_id, platform_id: post.platform_id, version_no: post.version_no } }];\n"
+      },
+      "notes": "Specs 6.1 + 6.2 + 3.4: approve, edit, regenerate, reject",
+      "notesInFlow": true
+    },
+    {
+      "id": "5738607c-1c80-4a79-ac9c-0f6a37e14595",
+      "name": "Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "3c021140-0fcd-4fac-99b7-ca0fb4f0173d",
+              "leftValue": "={{ $json.blocked }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "70347455-a668-460a-ae6b-3ee1507c0e8c",
+      "name": "Update chosen version",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        200
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/generated_post?post_id=eq.{{ $json.post_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ approval_status: $json.chosen }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "f3ecb00f-1122-4714-94db-21f84b19e4b1",
+      "name": "Close other version",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        200
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/generated_post?content_id=eq.{{ $('Apply decision rules').first().json.content_id }}&platform_id=eq.{{ $('Apply decision rules').first().json.platform_id }}&version_no=eq.{{ $('Apply decision rules').first().json.version_no }}&post_id=neq.{{ $('Apply decision rules').first().json.post_id }}&approval_status=eq.pending_store",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ approval_status: $('Apply decision rules').first().json.others }) }}",
+        "options": {}
+      },
+      "notes": "The version not picked (A or B) is closed"
+    },
+    {
+      "id": "8897fc9f-c37e-47c2-9ef7-5e5cbf22d1c7",
+      "name": "Regenerate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "dcac1aed-a6f1-43af-981f-2d82c3d7dcf7",
+              "leftValue": "={{ $('Apply decision rules').first().json.regenerate }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9560898f-1890-49e9-97ea-9af762c9c80b",
+      "name": "Ask WF1 for a new version",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2340,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://localhost:{{ $env.N8N_PORT || 5678 }}/webhook/generate",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content_id: $('Apply decision rules').first().json.content_id, regenerate: $('Apply decision rules').first().json.regenerate }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "495720a6-820f-4a44-86ab-9c6ed72c1628",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2600,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: !$('Apply decision rules').first().json.blocked, result: $('Apply decision rules').first().json.result, status: $('Apply decision rules').first().json.chosen || null }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Decision Recorded": {
+      "main": [
+        [
+          {
+            "node": "Secret OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Secret OK?": {
+      "main": [
+        [
+          {
+            "node": "Get post",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get post": {
+      "main": [
+        [
+          {
+            "node": "Get latest decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get latest decision": {
+      "main": [
+        [
+          {
+            "node": "Apply decision rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply decision rules": {
+      "main": [
+        [
+          {
+            "node": "Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Update chosen version",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update chosen version": {
+      "main": [
+        [
+          {
+            "node": "Close other version",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Close other version": {
+      "main": [
+        [
+          {
+            "node": "Regenerate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Regenerate?": {
+      "main": [
+        [
+          {
+            "node": "Ask WF1 for a new version",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask WF1 for a new version": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
