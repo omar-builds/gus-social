@@ -40,12 +40,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         {recent?.length ? (
           <ul className="divide-y divide-stone-100">
             {recent.map((c) => (
-              <li key={c.content_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+              <li key={c.content_id}>
+                <Link href={`/posts/${c.content_id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-stone-50">
                 <span className="w-36 text-sm text-stone-500">{categoryLabel[c.content_category]}</span>
                 <span className="min-w-0 flex-1 truncate font-semibold">{c.post_text}</span>
                 <span className="text-xs text-stone-500">{c.target_platforms.join(", ") || "no platforms yet"} · {c.content_media.length} file(s) · {c.generated_post.length} AI draft(s)</span>
                 <span className="rounded-full border border-stone-400 px-2 py-0.5 text-xs font-semibold">{STATUS_LABEL[c.status]}</span>
                 {c.generation_note && <p className="w-full text-xs text-amber-800">{c.generation_note}</p>}
+                </Link>
               </li>
             ))}
           </ul>

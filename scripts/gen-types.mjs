@@ -13,6 +13,18 @@ const checks = (await db.query(`
   SELECT rel.relname AS table_name, pg_get_constraintdef(c.oid) AS def
   FROM pg_constraint c JOIN pg_class rel ON rel.oid = c.conrelid JOIN pg_namespace n ON n.oid = rel.relnamespace
   WHERE n.nspname = 'public' AND c.contype = 'c'`)).rows;
+const fks = (await db.query(`
+  SELECT c.conname AS name, rel.relname AS table_name, ref.relname AS ref_table,
+    array_agg(a.attname::text ORDER BY k.ord) AS columns, array_agg(ra.attname::text ORDER BY k.ord) AS ref_columns,
+    EXISTS (SELECT 1 FROM pg_constraint u WHERE u.conrelid = c.conrelid AND u.contype IN ('u','p') AND u.conkey = c.conkey) AS one_to_one
+  FROM pg_constraint c
+  JOIN pg_class rel ON rel.oid = c.conrelid JOIN pg_namespace n ON n.oid = rel.relnamespace
+  JOIN pg_class ref ON ref.oid = c.confrelid
+  CROSS JOIN LATERAL unnest(c.conkey, c.confkey) WITH ORDINALITY AS k(col, refcol, ord)
+  JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.col
+  JOIN pg_attribute ra ON ra.attrelid = c.confrelid AND ra.attnum = k.refcol
+  WHERE n.nspname = 'public' AND c.contype = 'f' AND ref.relnamespace = n.oid
+  GROUP BY c.conname, rel.relname, ref.relname, c.conrelid, c.conkey`)).rows;
 await db.end();
 
 const unions = {};
@@ -39,7 +51,9 @@ for (const [t, cs] of Object.entries(tables)) {
   out += block("Row", c => `          ${c.column_name}: ${type(c)}${nul(c)};`);
   out += block("Insert", c => `          ${c.column_name}${optional(c) ? "?" : ""}: ${type(c)}${nul(c)};`);
   out += block("Update", c => `          ${c.column_name}?: ${type(c)}${nul(c)};`);
-  out += "        Relationships: [];\n      };\n";
+  const rels = fks.filter((f) => f.table_name === t).map((f) =>
+    `          { foreignKeyName: ${JSON.stringify(f.name)}; columns: ${JSON.stringify(f.columns)}; isOneToOne: ${f.one_to_one}; referencedRelation: ${JSON.stringify(f.ref_table)}; referencedColumns: ${JSON.stringify(f.ref_columns)} },`);
+  out += rels.length ? `        Relationships: [\n${rels.join("\n")}\n        ];\n      };\n` : "        Relationships: [];\n      };\n";
 }
 out += "    };\n    Views: { [_ in never]: never };\n    Functions: {\n";
 out += "      current_app_role: { Args: Record<string, never>; Returns: string };\n";

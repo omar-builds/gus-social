@@ -86,5 +86,6 @@ export async function createContent(_prev: CreateState, formData: FormData): Pro
     }
   }
   revalidatePath("/");
-  redirect(`/?${v.intent === "generate" ? "submitted" : "saved"}=${content.content_id}`);
+  // After Generate, go straight to the review screen; it shows progress and fills in as drafts arrive.
+  redirect(v.intent === "generate" ? `/posts/${content.content_id}` : `/?saved=${content.content_id}`);
 }

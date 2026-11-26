@@ -22,7 +22,9 @@ export type Database = {
           event_type?: "login" | "logout" | "role_change" | "credential_change";
           event_time?: string;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "access_event_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "app_user"; referencedColumns: ["user_id"] },
+        ];
       };
       ad_budget: {
         Row: {
@@ -43,7 +45,9 @@ export type Database = {
           monthly_cap?: number;
           approved_by?: number;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "ad_budget_approved_by_fkey"; columns: ["approved_by"]; isOneToOne: false; referencedRelation: "app_user"; referencedColumns: ["user_id"] },
+        ];
       };
       ad_campaign: {
         Row: {
@@ -97,7 +101,12 @@ export type Database = {
           ad_clicks?: number;
           ad_spend?: number;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "ad_campaign_approved_by_fkey"; columns: ["approved_by"]; isOneToOne: false; referencedRelation: "app_user"; referencedColumns: ["user_id"] },
+          { foreignKeyName: "ad_campaign_budget_id_fkey"; columns: ["budget_id"]; isOneToOne: false; referencedRelation: "ad_budget"; referencedColumns: ["budget_id"] },
+          { foreignKeyName: "ad_campaign_publication_id_fkey"; columns: ["publication_id"]; isOneToOne: false; referencedRelation: "publication"; referencedColumns: ["publication_id"] },
+          { foreignKeyName: "ad_campaign_requested_by_fkey"; columns: ["requested_by"]; isOneToOne: false; referencedRelation: "app_user"; referencedColumns: ["user_id"] },
+        ];
       };
       app_user: {
         Row: {
@@ -154,7 +163,10 @@ export type Database = {
           reviewer_feedback?: string | null;
           decided_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "approval_record_approver_id_fkey"; columns: ["approver_id"]; isOneToOne: false; referencedRelation: "app_user"; referencedColumns: ["user_id"] },
+          { foreignKeyName: "approval_record_post_id_fkey"; columns: ["post_id"]; isOneToOne: false; referencedRelation: "generated_post"; referencedColumns: ["post_id"] },
+        ];
       };
       brand_guideline: {
         Row: {
@@ -178,7 +190,9 @@ export type Database = {
           updated_by?: number;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "brand_guideline_updated_by_fkey"; columns: ["updated_by"]; isOneToOne: false; referencedRelation: "app_user"; referencedColumns: ["user_id"] },
+        ];
       };
       campaign: {
         Row: {
@@ -208,7 +222,9 @@ export type Database = {
           offer_terms?: string | null;
           created_by?: number;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "campaign_created_by_fkey"; columns: ["created_by"]; isOneToOne: false; referencedRelation: "app_user"; referencedColumns: ["user_id"] },
+        ];
       };
       consent_record: {
         Row: {
@@ -232,7 +248,10 @@ export type Database = {
           consent_state?: "on_file" | "missing" | "revoked";
           consent_date?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "consent_record_content_id_fkey"; columns: ["content_id"]; isOneToOne: false; referencedRelation: "content"; referencedColumns: ["content_id"] },
+          { foreignKeyName: "consent_record_employee_id_fkey"; columns: ["employee_id"]; isOneToOne: false; referencedRelation: "employee"; referencedColumns: ["employee_id"] },
+        ];
       };
       content: {
         Row: {
@@ -283,7 +302,10 @@ export type Database = {
           target_platforms?: string[];
           generation_note?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "content_campaign_id_fkey"; columns: ["campaign_id"]; isOneToOne: false; referencedRelation: "campaign"; referencedColumns: ["campaign_id"] },
+          { foreignKeyName: "content_submitted_by_fkey"; columns: ["submitted_by"]; isOneToOne: false; referencedRelation: "app_user"; referencedColumns: ["user_id"] },
+        ];
       };
       content_media: {
         Row: {
@@ -310,7 +332,9 @@ export type Database = {
           size_mb?: number;
           uploaded_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "content_media_content_id_fkey"; columns: ["content_id"]; isOneToOne: false; referencedRelation: "content"; referencedColumns: ["content_id"] },
+        ];
       };
       employee: {
         Row: {
@@ -358,7 +382,9 @@ export type Database = {
           comments?: number;
           shares?: number;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "engagement_metric_publication_id_fkey"; columns: ["publication_id"]; isOneToOne: false; referencedRelation: "publication"; referencedColumns: ["publication_id"] },
+        ];
       };
       generated_post: {
         Row: {
@@ -421,7 +447,10 @@ export type Database = {
           created_at?: string;
           rule_issues?: string[];
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "generated_post_content_id_fkey"; columns: ["content_id"]; isOneToOne: false; referencedRelation: "content"; referencedColumns: ["content_id"] },
+          { foreignKeyName: "generated_post_platform_id_fkey"; columns: ["platform_id"]; isOneToOne: false; referencedRelation: "platform"; referencedColumns: ["platform_id"] },
+        ];
       };
       platform: {
         Row: {
@@ -484,7 +513,9 @@ export type Database = {
           published_at?: string | null;
           error_message?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "publication_post_id_fkey"; columns: ["post_id"]; isOneToOne: false; referencedRelation: "generated_post"; referencedColumns: ["post_id"] },
+        ];
       };
       schedule: {
         Row: {
@@ -508,7 +539,9 @@ export type Database = {
           scheduled_time?: string | null;
           timezone?: string;
         };
-        Relationships: [];
+        Relationships: [
+          { foreignKeyName: "schedule_post_id_fkey"; columns: ["post_id"]; isOneToOne: true; referencedRelation: "generated_post"; referencedColumns: ["post_id"] },
+        ];
       };
     };
     Views: { [_ in never]: never };
