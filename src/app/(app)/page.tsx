@@ -10,6 +10,7 @@ const categoryLabel = Object.fromEntries(CATEGORIES);
 const CHIP: Record<string, string> = { facebook: "FB", instagram: "IG", tiktok: "TT", youtube: "YT" };
 const WEEKLY_GOAL = 3; // BR-09
 const WEEK_MS = 7 * 86_400_000;
+const IMAGE = ["jpeg", "png"];
 
 type Pub = { publication_id: number; publish_method: string; publish_status: string; published_at: string | null; post: { content_id: number } };
 type ContentRow = {
@@ -79,7 +80,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   }).filter(({ c, cp, badge }) => utcMs(c.created_at) >= weekStartMs || cp.some(thisWeek) || badge.rank <= 4)
     .slice(0, 8);
 
-  const imagePaths = rows.map((r) => r.c.content_media.find((m) => m.media_type === "image")?.file_path).filter((p): p is string => Boolean(p));
+  const imagePaths = rows.map((r) => r.c.content_media.find((m) => IMAGE.includes(m.media_type))?.file_path).filter((p): p is string => Boolean(p));
   const thumbs = new Map<string, string>();
   if (imagePaths.length) {
     const { data } = await supabase.storage.from("media").createSignedUrls(imagePaths, 3600);
@@ -152,7 +153,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           {rows.length ? (
             <ul className="divide-y divide-stone-100">
               {rows.map(({ c, badge, whenLabel }) => {
-                const img = c.content_media.find((m) => m.media_type === "image")?.file_path;
+                const img = c.content_media.find((m) => IMAGE.includes(m.media_type))?.file_path;
                 const thumb = img ? thumbs.get(img) : undefined;
                 return (
                   <li key={c.content_id}>
@@ -242,8 +243,9 @@ function whenFor(c: ContentRow, pubs: Pub[], now: number): string {
   const at = (p: Pub) => (p.published_at ? utcMs(p.published_at) : 0);
   const next = pubs.filter((p) => p.publish_status === "scheduled" && at(p) > now).sort((a, b) => at(a) - at(b))[0];
   if (next?.published_at) return formatStoreShort(next.published_at);
-  const last = pubs.filter((p) => p.published_at).sort((a, b) => at(b) - at(a))[0];
-  if (last?.published_at) return last.publish_status === "exported" ? "Sent to corporate" : `Posted ${formatStoreShort(last.published_at)}`;
+  const posted = pubs.filter((p) => p.publish_method === "direct" && p.publish_status !== "failed" && p.published_at).sort((a, b) => at(b) - at(a))[0];
+  if (posted?.published_at) return `Posted ${formatStoreShort(posted.published_at)}`;
+  if (pubs.some((p) => p.publish_status === "exported")) return "Sent to corporate";
   return `Created ${formatStoreShort(c.created_at)}`;
 }
 
