@@ -45,3 +45,6 @@ next-env.d.ts
 
 # local demo credentials
 *.local.md
+
+# Gus's official-site photos for demo posts (their images; not ours to commit)
+/demo-media/
