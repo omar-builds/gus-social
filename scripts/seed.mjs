@@ -53,6 +53,14 @@ const rules = [
   ["voice", "Describe the chicken as Southern spicy fried chicken. Never state the brand rule itself in the caption."],
   ["hashtag", "Always include #GusKennesaw. Local tags: #KennesawEats #KSU #CobbCounty."],
   ["voice", "No unverified award, price, or hours claims. Do not invent menu items."],
+  // Added 2026-11-25 from the brand research (school output/is3060-gus-brand-research-2026-11-25.md).
+  ["voice", "Confident and heritage-proud, food first. Let the chicken be the hero: crispy outside, juicy inside, Southern spicy."],
+  ["voice", "Never call the chicken mild or not spicy, and never call Gus's fast food or a chain. Say quality food, served fast."],
+  ["voice", "Made to order means a short wait. Frame it as worth it; never apologize for it."],
+  ["banned_phrase", "cheap eats"],
+  ["banned_phrase", "#NashvilleHot"],
+  ["banned_phrase", "#HotChicken"],
+  ["hashtag", "Food tags that fit, within the platform's hashtag limit: #FriedChicken #SouthernFried #SpicyChicken #DowntownKennesaw #KSUEats. Mix them; don't repeat the same set every post."],
 ];
 const haveRules = must(await sb.from("brand_guideline").select("rule_text"), "read rules").map(r => r.rule_text);
 const newRules = rules.filter(([, t]) => !haveRules.includes(t))

@@ -63,3 +63,13 @@ test("saved demo copy passes its own platform rules", () => {
     assert.deepEqual(validateDraft(name, a, rule, brand, [b.caption]), [], name);
   }
 });
+
+test("banned hashtags are caught and KSU posts get the student audience guide", () => {
+  const withTag = [...brand, { rule_type: "banned_phrase", rule_text: "#HotChicken" }];
+  const issues = validateDraft("instagram", { ...good, hashtags: ["#GusKennesaw", "#a", "#b", "#c", "#HotChicken"] }, rules.instagram, withTag, []);
+  assert.ok(issues.some((i) => i.includes("#HotChicken")));
+  const prompt = buildPrompt({ content: { content_category: "special", target_audience: "ksu_students", content_type: "image", post_text: "Finals plates" }, platform: "instagram", rule: rules.instagram, brandRules: brand });
+  assert.match(prompt, /mostly commuters/);
+  assert.match(prompt, /Bonner family recipe/);
+  assert.match(prompt, /never say cheap/);
+});
