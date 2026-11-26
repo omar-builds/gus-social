@@ -42,3 +42,6 @@ next-env.d.ts
 
 # local n8n data
 .n8n/
+
+# local demo credentials
+*.local.md

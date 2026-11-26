@@ -13,7 +13,7 @@ async function checkSupabase() {
 
 async function checkGemini() {
   const headers = { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" };
-  const list = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers });
+  const list = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers, signal: AbortSignal.timeout(20000) });
   if (!list.ok) { results.push(["Gemini (list models)", `HTTP ${list.status}`]); return; }
   const models = (await list.json()).models ?? [];
   const usable = models.filter(m => m.supportedGenerationMethods?.includes("generateContent")
@@ -36,10 +36,13 @@ async function checkGemini() {
   outer: for (model of candidates.slice(0, 3)) {
     for (const wait of [0, 4000, 12000]) {
       if (wait) await new Promise(r => setTimeout(r, wait));
-      gen = await fetch(`https://generativelanguage.googleapis.com/v1beta/${model}:generateContent`,
-        { method: "POST", headers, body: JSON.stringify(body) });
+      try {
+        gen = await fetch(`https://generativelanguage.googleapis.com/v1beta/${model}:generateContent`,
+          { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+      } catch (e) { gen = undefined; last = `${model} timed out`; console.log("  ...", last); continue; }
       if (gen.ok) break outer;
       last = `${model} HTTP ${gen.status}`;
+      console.log("  ...", last);
       if (![429, 500, 503].includes(gen.status)) break;  // 404 etc: skip to next model
     }
   }
