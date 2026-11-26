@@ -8,7 +8,7 @@ const NAV: { href: string; label: string; roles: Role[]; ready: boolean }[] = [
   { href: "/create", label: "Create", roles: ["store_manager"], ready: true },
   { href: "/approvals", label: "Approvals", roles: ["store_manager", "corporate_reviewer"], ready: true },
   { href: "/publish", label: "Publish", roles: ["store_manager"], ready: true },
-  { href: "/ads", label: "Paid Ads", roles: ["store_manager", "corporate_reviewer"], ready: false },
+  { href: "/ads", label: "Paid Ads", roles: ["store_manager", "corporate_reviewer"], ready: true },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {

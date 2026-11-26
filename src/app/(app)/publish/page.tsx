@@ -69,7 +69,8 @@ export default async function PublishPage() {
                 <p className="mt-1 text-xs text-stone-500">
                   {p.published_at ? formatStoreTime(p.published_at) : ""}
                   {p.platform_post_id && <> · <a className="font-semibold text-blue-700 underline" href={`https://www.facebook.com/${p.platform_post_id}`} target="_blank" rel="noreferrer">View on Facebook</a></>}
-                  {p.publish_method === "export" && <> · <a className="font-semibold text-blue-700 underline" href={`/api/export/${p.post_id}`}>Download again</a></>}
+                  {p.publish_status === "published" && <> · <a className="font-semibold text-blue-700 underline" href={`/ads?pub=${p.publication_id}`}>Boost</a></>}
+                  {p.publish_method === "export" &&<> · <a className="font-semibold text-blue-700 underline" href={`/api/export/${p.post_id}`}>Download again</a></>}
                 </p>
                 {p.error_message && <p className="mt-1 text-xs text-red-700">{p.error_message}</p>}
               </li>
