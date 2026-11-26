@@ -6,7 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "n8n": "node --env-file=.env.local scripts/n8n.mjs",
+    "db:migrate": "node --env-file=.env.local scripts/db.mjs migrate",
+    "db:seed": "node --env-file=.env.local scripts/seed.mjs",
+    "db:types": "node --env-file=.env.local scripts/gen-types.mjs",
+    "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
+    "n8n:deploy": "node scripts/build-workflows.mjs && node --env-file=.env.local scripts/n8n-cli.mjs import:workflow --input=n8n/workflows/wf1-generate.json && node --env-file=.env.local scripts/n8n-cli.mjs publish:workflow --id=wf1GenerateGus01",
+    "test:logic": "node --test n8n/lib/generate.test.mjs",
+    "test:generate": "node --env-file=.env.local scripts/test-generate.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -24,6 +32,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "flatted": "^3.4.4",
     "pg": "^8.23.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"

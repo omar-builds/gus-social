@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { contentSubmissionSchema, toFieldErrors, type FieldErrors } from "@/lib/content-schema";
+import { triggerWorkflow } from "@/lib/n8n";
 
 export type CreateState = { errors?: FieldErrors };
 
@@ -74,7 +75,16 @@ export async function createContent(_prev: CreateState, formData: FormData): Pro
     if (cErr) return { errors: { form: `Saved the post, but not the consent record: ${cErr.message}` } };
   }
 
-  // Step 1.2 adds the call to the n8n Generate workflow here.
+  // Hand off to the n8n Generate workflow (WF1). If it can't be reached, keep the post as a draft and say why.
+  if (v.intent === "generate") {
+    const started = await triggerWorkflow("generate", { content_id: content.content_id });
+    if (!started.ok) {
+      await supabase.from("content").update({ status: "draft", generation_note: `Couldn't start the AI: ${started.reason}. Your post is saved as a draft.` })
+        .eq("content_id", content.content_id);
+      revalidatePath("/");
+      redirect(`/?offline=${content.content_id}`);
+    }
+  }
   revalidatePath("/");
   redirect(`/?${v.intent === "generate" ? "submitted" : "saved"}=${content.content_id}`);
 }

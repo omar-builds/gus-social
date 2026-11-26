@@ -249,6 +249,7 @@ export type Database = {
           status: "draft" | "submitted" | "generating" | "in_review" | "closed";
           created_at: string;
           target_platforms: string[];
+          generation_note: string | null;
         };
         Insert: {
           content_id?: number;
@@ -264,6 +265,7 @@ export type Database = {
           status?: "draft" | "submitted" | "generating" | "in_review" | "closed";
           created_at?: string;
           target_platforms?: string[];
+          generation_note?: string | null;
         };
         Update: {
           content_id?: number;
@@ -279,6 +281,7 @@ export type Database = {
           status?: "draft" | "submitted" | "generating" | "in_review" | "closed";
           created_at?: string;
           target_platforms?: string[];
+          generation_note?: string | null;
         };
         Relationships: [];
       };
@@ -376,6 +379,7 @@ export type Database = {
           uses_brand_assets: boolean;
           approval_status: "pending_store" | "pending_corporate" | "approved" | "rejected" | "published" | "exported";
           created_at: string;
+          rule_issues: string[];
         };
         Insert: {
           post_id?: number;
@@ -395,6 +399,7 @@ export type Database = {
           uses_brand_assets?: boolean;
           approval_status?: "pending_store" | "pending_corporate" | "approved" | "rejected" | "published" | "exported";
           created_at?: string;
+          rule_issues?: string[];
         };
         Update: {
           post_id?: number;
@@ -414,6 +419,7 @@ export type Database = {
           uses_brand_assets?: boolean;
           approval_status?: "pending_store" | "pending_corporate" | "approved" | "rejected" | "published" | "exported";
           created_at?: string;
+          rule_issues?: string[];
         };
         Relationships: [];
       };

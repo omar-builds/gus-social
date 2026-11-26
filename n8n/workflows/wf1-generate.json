@@ -1,0 +1,909 @@
+{
+  "id": "wf1GenerateGus01",
+  "name": "WF1 Generate posts",
+  "active": true,
+  "nodes": [
+    {
+      "id": "cc834de5-8e28-442b-906c-a23fe6d1cab3",
+      "name": "Content Submitted",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "generate",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "77ae055a-95c1-4025-974e-79ea48a50077"
+    },
+    {
+      "id": "ba586711-4a29-4ba1-84a5-35f5d8e88c18",
+      "name": "Secret OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        260,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "3922d960-6aae-4c23-8bfe-b2e9f098d799",
+              "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
+              "rightValue": "={{ $env.N8N_WEBHOOK_SECRET }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Only the dashboard knows the shared secret",
+      "notesInFlow": true
+    },
+    {
+      "id": "a3e19264-c77d-4bca-8d18-9f30bf8ff828",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"error\": \"unauthorized\" }",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "ba8dca7f-4ed5-4bd9-b901-8c46020992b0",
+      "name": "Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": true }",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "79c7b0d3-95ef-4fc1-bfb8-3421bb222eb2",
+      "name": "Get submission",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/content?content_id=eq.{{ $('Content Submitted').first().json.body.content_id }}&select=*,content_media(file_path,media_type),campaign(name,offer_terms,start_date,end_date)",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f87c26c4-8eb7-45d1-8268-cb46ab9263ec",
+      "name": "Mark generating",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        200
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/content?content_id=eq.{{ $json.content_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"status\": \"generating\", \"generation_note\": null }",
+        "options": {}
+      }
+    },
+    {
+      "id": "09f02e57-179b-4dd4-b6fc-80f8f134e0cc",
+      "name": "Get platform rules",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/platform?select=*",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "b52004a4-b26e-4bd9-900f-031aaf3fcd2e",
+      "name": "Get brand rules",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/brand_guideline?select=rule_type,rule_text",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "8436496d-8a61-4742-8b5f-62c997bfeae7",
+      "name": "Plan platforms & build prompts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Generation logic shared by the n8n Code nodes and the unit tests.\n// Plain JavaScript with no imports: scripts/build-workflows.mjs pastes this file into each Code node.\n// Implements process specs 6.3 (platform prompt rules) and 6.4 (validate AI copy) from M2.\n\nconst PLATFORM_LABEL = { facebook: \"Facebook\", instagram: \"Instagram\", tiktok: \"TikTok\", youtube: \"YouTube\" };\n\n// Spec 6.3 decision tree: what each platform's post must look like.\nconst PLATFORM_BRIEF = {\n  facebook:\n    \"Facebook post on the Kennesaw store's own page. Friendly promotional copy, 1 to 3 short sentences. \" +\n    \"Name the Kennesaw store and include a call to action with the address (2825 S Main St NW, Kennesaw) or ordering/catering info. \" +\n    \"0 to 2 hashtags.\",\n  instagram:\n    \"Instagram caption. Primary text must be 150 characters or fewer, punchy and visual. Put hashtags in the hashtags list, not the caption. \" +\n    \"5 to 10 hashtags, always including #GusKennesaw.\",\n  tiktok:\n    \"TikTok post for a vertical video. A scroll-stopping hook of 100 characters or fewer, then a short caption (300 characters max). \" +\n    \"3 to 5 hashtags, always including #GusKennesaw.\",\n  youtube:\n    \"YouTube Short. A searchable title of 100 characters or fewer that includes a keyword like fried chicken or Kennesaw, \" +\n    \"and a description of at least 200 characters with location and ordering info. Put keywords in the hashtags list (0 to 3).\",\n};\n\nconst CATEGORY_LABEL = {\n  special: \"a special\", event: \"an event\", new_menu_item: \"a new menu item\", behind_the_scenes: \"a behind-the-scenes look\",\n  staff_spotlight: \"a staff spotlight\", customer_photo: \"a customer photo\", poll: \"a poll\", pie_of_the_week: \"the pie of the week\",\n  catering: \"catering\", community: \"community involvement\", origin_story: \"the Mason, Tennessee origin story\",\n};\nconst AUDIENCE_LABEL = {\n  ksu_students: \"KSU students\", families: \"local families\", local_professionals: \"local professionals\", catering_clients: \"catering customers\",\n};\n\n// Which platforms get a draft. TikTok and YouTube need video (spec 6.3), so they're skipped with a reason.\nfunction planPlatforms(content, platforms) {\n  const hasVideo = content.content_type === \"video\";\n  return content.target_platforms.map((name) => {\n    const rule = platforms.find((p) => p.name === name);\n    if (!rule) return { name, skip: `${name}: unknown platform` };\n    if ((name === \"tiktok\" || name === \"youtube\") && !hasVideo)\n      return { name, rule, skip: `${PLATFORM_LABEL[name]} skipped: it needs a video and this post has none.` };\n    return { name, rule };\n  });\n}\n\nfunction buildPrompt({ content, platform, rule, brandRules, campaign, feedback, failedRules }) {\n  const voice = brandRules.filter((r) => r.rule_type === \"voice\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const banned = brandRules.filter((r) => r.rule_type === \"banned_phrase\").map((r) => `\"${r.rule_text}\"`).join(\", \");\n  const hashtagRules = brandRules.filter((r) => r.rule_type === \"hashtag\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const details = [\n    `Post type: ${CATEGORY_LABEL[content.content_category] || content.content_category}`,\n    `Audience: ${AUDIENCE_LABEL[content.target_audience] || content.target_audience}`,\n    content.menu_item ? `Menu item: ${content.menu_item}` : null,\n    campaign ? `Promotion: ${campaign.name}${campaign.offer_terms ? ` (${campaign.offer_terms})` : \"\"}, ${campaign.start_date}${campaign.end_date ? ` to ${campaign.end_date}` : \"\"}` : null,\n    content.event_name ? `Event: ${content.event_name}${content.event_start ? ` on ${content.event_start.replace(\"T\", \" at \").slice(0, 19)}` : \"\"}` : null,\n    `Media: ${content.content_type === \"video\" ? \"a video\" : content.content_type === \"image\" ? \"a photo\" : \"text only\"}`,\n  ].filter(Boolean).join(\"\\n\");\n\n  return [\n    \"You write social media posts for Gus's World Famous Fried Chicken, Kennesaw, Georgia location (2825 S Main St NW). \" +\n      \"Gus's serves hand-battered Southern spicy fried chicken.\",\n    \"\",\n    \"What the store manager wrote:\",\n    `\"\"\"${content.post_text}\"\"\"`,\n    \"\",\n    details,\n    \"\",\n    `Write for: ${PLATFORM_BRIEF[platform]}`,\n    \"\",\n    \"Brand voice:\",\n    voice,\n    hashtagRules,\n    `Never use these phrases: ${banned}.`,\n    \"Only describe what the manager wrote; do not invent details about the photo or video, prices, hours, awards, or menu items.\",\n    \"Do not use em dashes.\",\n    feedback ? `\\nThe manager asked for a new version. Their feedback: \"${feedback}\"` : \"\",\n    failedRules && failedRules.length ? `\\nYour last draft broke these rules, fix them: ${failedRules.join(\"; \")}` : \"\",\n    \"\",\n    \"Write two different versions, A and B, with different angles. Return only JSON in exactly this shape:\",\n    '{\"variants\":[{\"variant\":\"A\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[\"#GusKennesaw\"],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"},' +\n      '{\"variant\":\"B\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"}]}',\n    `Use \"hook\" only for TikTok and \"yt_title\"/\"yt_description\" only for YouTube; otherwise null. Character limit for \"caption\": ${rule.char_limit}.`,\n  ].join(\"\\n\");\n}\n\n// Pull the variants out of a Gemini response; returns [] if the reply wasn't usable JSON.\nfunction parseVariants(geminiResponse) {\n  const text = geminiResponse?.candidates?.[0]?.content?.parts?.map((p) => p.text || \"\").join(\"\") || \"\";\n  try {\n    const json = JSON.parse(text.replace(/^```(?:json)?\\s*|\\s*```$/g, \"\"));\n    const list = Array.isArray(json) ? json : json.variants || []; // models sometimes drop the wrapper\n    return list.filter((v) => v && (v.variant === \"A\" || v.variant === \"B\") && typeof v.caption === \"string\");\n  } catch {\n    return [];\n  }\n}\n\nconst norm = (s) => (s || \"\").toLowerCase().replace(/[^a-z0-9]/g, \"\");\n\n// Spec 6.4: every rule a draft breaks. Empty array = passes.\nfunction validateDraft(platform, v, rule, brandRules, otherCaptions) {\n  const issues = [];\n  const tags = (v.hashtags || []).map((t) => (t.startsWith(\"#\") ? t : `#${t}`));\n  const allText = [v.caption, v.hook, v.yt_title, v.yt_description, v.cta].filter(Boolean).join(\" \").toLowerCase();\n  if ((v.caption || \"\").length > rule.char_limit) issues.push(`caption is ${v.caption.length} characters, limit is ${rule.char_limit}`);\n  for (const r of brandRules.filter((b) => b.rule_type === \"banned_phrase\"))\n    if (allText.includes(r.rule_text.toLowerCase())) issues.push(`uses the banned phrase \"${r.rule_text}\" (BR-05)`);\n  if (tags.length < rule.hashtag_min || tags.length > rule.hashtag_max)\n    issues.push(`has ${tags.length} hashtags, needs ${rule.hashtag_min} to ${rule.hashtag_max}`);\n  if ((platform === \"instagram\" || platform === \"tiktok\") && !tags.some((t) => t.toLowerCase() === \"#guskennesaw\"))\n    issues.push(\"missing #GusKennesaw\");\n  if (platform === \"tiktok\" && (!v.hook || v.hook.length > 100)) issues.push(\"TikTok needs a hook of 100 characters or fewer\");\n  if (platform === \"youtube\" && (!v.yt_title || v.yt_title.length > 100)) issues.push(\"YouTube title must be 1 to 100 characters\");\n  if (platform === \"youtube\" && (v.yt_description || \"\").length < 200) issues.push(\"YouTube description must be at least 200 characters\");\n  if (!/kennesaw|2825|575-9026|order/i.test(`${v.cta} ${v.caption}`)) issues.push(\"call to action doesn't mention Kennesaw, the address, or ordering (FR-AI-03)\");\n  if (otherCaptions.some((c) => norm(c) && norm(c) === norm(v.caption))) issues.push(\"caption is identical to another platform's (BR-08)\");\n  if (/—/.test(allText)) issues.push(\"uses an em dash\");\n  return issues;\n}\n\n// Saved-copy backup for a live demo when the AI service is unavailable. Rows are labeled\n// ai_service = \"saved-demo-copy\" so it's never mistaken for real AI output.\nfunction savedDemoCopy(platform, content) {\n  const item = content.menu_item || \"our Southern spicy fried chicken\";\n  const base = {\n    facebook: { caption: `Fresh, hand-battered ${item} is ready at Gus's in Kennesaw. Come see us at 2825 S Main St NW.`, hashtags: [\"#GusKennesaw\"], cta: \"Stop by 2825 S Main St NW, Kennesaw, or order online.\" },\n    instagram: { caption: `Hand-battered, made fresh in Kennesaw. ${item} hits different.`, hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KennesawEats\", \"#KSU\", \"#SouthernFood\"], cta: \"Find us in Kennesaw\" },\n    tiktok: { caption: \"Made fresh all day in Kennesaw.\", hook: \"POV: you finally see how real Southern spicy is made\", hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KSU\"], cta: \"Visit us in Kennesaw\" },\n    youtube: { caption: \"Hand-battered fried chicken in Kennesaw.\", yt_title: \"Hand-Battered Fried Chicken in Kennesaw, GA\", yt_description: \"Watch how every piece of chicken is hand-battered at Gus's World Famous Fried Chicken in Kennesaw. Southern spicy, made fresh all day. Visit us at 2825 S Main St NW, Kennesaw, GA, or order online for pickup and catering.\", hashtags: [\"fried chicken\", \"Kennesaw\"], cta: \"Order online or visit 2825 S Main St NW, Kennesaw\" },\n  }[platform];\n  return [\"A\", \"B\"].map((variant) => ({ variant, hook: null, yt_title: null, yt_description: null, ...base,\n    caption: variant === \"B\" ? `${base.caption} (version B)` : base.caption }));\n}\n\n\n// ---- Plan platforms & build prompts ----\nconst content = $('Get submission').first().json;\nconst platforms = $('Get platform rules').all().map((i) => i.json);\nconst brandRules = $('Get brand rules').all().map((i) => i.json);\nconst plan = planPlatforms(content, platforms);\nconst skips = plan.filter((p) => p.skip).map((p) => p.skip);\nconst todo = plan.filter((p) => !p.skip);\nif (!todo.length) return [{ json: { platform: null, skips } }];\nreturn todo.map((p) => ({ json: {\n  platform: p.name, platform_id: p.rule.platform_id, rule: p.rule, skips,\n  body: {\n    contents: [{ parts: [{ text: buildPrompt({ content, platform: p.name, rule: p.rule, brandRules, campaign: content.campaign }) }] }],\n    generationConfig: { responseMimeType: \"application/json\", temperature: 0.9 },\n  },\n} }));\n"
+      },
+      "notes": "Spec 6.3: one prompt per platform; TikTok/YouTube skipped without video",
+      "notesInFlow": true
+    },
+    {
+      "id": "857e4173-d1fb-4ae9-a73b-2bfb4935021f",
+      "name": "Any platforms?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "558853e5-cf1d-4ec4-91ae-3915e15e954f",
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "64c90d11-07f4-4e8b-a575-2d16ca871f65",
+      "name": "Gemini (flash-latest)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2340,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-goog-api-key",
+              "value": "={{ $env.GEMINI_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "notesInFlow": true,
+      "notes": "Primary model: 2 tries, then falls back"
+    },
+    {
+      "id": "6fceba10-efdf-4b77-88aa-a82f6f47fc65",
+      "name": "Gemini (fallback: flash-lite)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-goog-api-key",
+              "value": "={{ $env.GEMINI_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "notesInFlow": true,
+      "notes": "Used only if the primary is busy"
+    },
+    {
+      "id": "045fdd71-f9af-4d29-986c-c78a8fb3b996",
+      "name": "Saved demo copy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Generation logic shared by the n8n Code nodes and the unit tests.\n// Plain JavaScript with no imports: scripts/build-workflows.mjs pastes this file into each Code node.\n// Implements process specs 6.3 (platform prompt rules) and 6.4 (validate AI copy) from M2.\n\nconst PLATFORM_LABEL = { facebook: \"Facebook\", instagram: \"Instagram\", tiktok: \"TikTok\", youtube: \"YouTube\" };\n\n// Spec 6.3 decision tree: what each platform's post must look like.\nconst PLATFORM_BRIEF = {\n  facebook:\n    \"Facebook post on the Kennesaw store's own page. Friendly promotional copy, 1 to 3 short sentences. \" +\n    \"Name the Kennesaw store and include a call to action with the address (2825 S Main St NW, Kennesaw) or ordering/catering info. \" +\n    \"0 to 2 hashtags.\",\n  instagram:\n    \"Instagram caption. Primary text must be 150 characters or fewer, punchy and visual. Put hashtags in the hashtags list, not the caption. \" +\n    \"5 to 10 hashtags, always including #GusKennesaw.\",\n  tiktok:\n    \"TikTok post for a vertical video. A scroll-stopping hook of 100 characters or fewer, then a short caption (300 characters max). \" +\n    \"3 to 5 hashtags, always including #GusKennesaw.\",\n  youtube:\n    \"YouTube Short. A searchable title of 100 characters or fewer that includes a keyword like fried chicken or Kennesaw, \" +\n    \"and a description of at least 200 characters with location and ordering info. Put keywords in the hashtags list (0 to 3).\",\n};\n\nconst CATEGORY_LABEL = {\n  special: \"a special\", event: \"an event\", new_menu_item: \"a new menu item\", behind_the_scenes: \"a behind-the-scenes look\",\n  staff_spotlight: \"a staff spotlight\", customer_photo: \"a customer photo\", poll: \"a poll\", pie_of_the_week: \"the pie of the week\",\n  catering: \"catering\", community: \"community involvement\", origin_story: \"the Mason, Tennessee origin story\",\n};\nconst AUDIENCE_LABEL = {\n  ksu_students: \"KSU students\", families: \"local families\", local_professionals: \"local professionals\", catering_clients: \"catering customers\",\n};\n\n// Which platforms get a draft. TikTok and YouTube need video (spec 6.3), so they're skipped with a reason.\nfunction planPlatforms(content, platforms) {\n  const hasVideo = content.content_type === \"video\";\n  return content.target_platforms.map((name) => {\n    const rule = platforms.find((p) => p.name === name);\n    if (!rule) return { name, skip: `${name}: unknown platform` };\n    if ((name === \"tiktok\" || name === \"youtube\") && !hasVideo)\n      return { name, rule, skip: `${PLATFORM_LABEL[name]} skipped: it needs a video and this post has none.` };\n    return { name, rule };\n  });\n}\n\nfunction buildPrompt({ content, platform, rule, brandRules, campaign, feedback, failedRules }) {\n  const voice = brandRules.filter((r) => r.rule_type === \"voice\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const banned = brandRules.filter((r) => r.rule_type === \"banned_phrase\").map((r) => `\"${r.rule_text}\"`).join(\", \");\n  const hashtagRules = brandRules.filter((r) => r.rule_type === \"hashtag\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const details = [\n    `Post type: ${CATEGORY_LABEL[content.content_category] || content.content_category}`,\n    `Audience: ${AUDIENCE_LABEL[content.target_audience] || content.target_audience}`,\n    content.menu_item ? `Menu item: ${content.menu_item}` : null,\n    campaign ? `Promotion: ${campaign.name}${campaign.offer_terms ? ` (${campaign.offer_terms})` : \"\"}, ${campaign.start_date}${campaign.end_date ? ` to ${campaign.end_date}` : \"\"}` : null,\n    content.event_name ? `Event: ${content.event_name}${content.event_start ? ` on ${content.event_start.replace(\"T\", \" at \").slice(0, 19)}` : \"\"}` : null,\n    `Media: ${content.content_type === \"video\" ? \"a video\" : content.content_type === \"image\" ? \"a photo\" : \"text only\"}`,\n  ].filter(Boolean).join(\"\\n\");\n\n  return [\n    \"You write social media posts for Gus's World Famous Fried Chicken, Kennesaw, Georgia location (2825 S Main St NW). \" +\n      \"Gus's serves hand-battered Southern spicy fried chicken.\",\n    \"\",\n    \"What the store manager wrote:\",\n    `\"\"\"${content.post_text}\"\"\"`,\n    \"\",\n    details,\n    \"\",\n    `Write for: ${PLATFORM_BRIEF[platform]}`,\n    \"\",\n    \"Brand voice:\",\n    voice,\n    hashtagRules,\n    `Never use these phrases: ${banned}.`,\n    \"Only describe what the manager wrote; do not invent details about the photo or video, prices, hours, awards, or menu items.\",\n    \"Do not use em dashes.\",\n    feedback ? `\\nThe manager asked for a new version. Their feedback: \"${feedback}\"` : \"\",\n    failedRules && failedRules.length ? `\\nYour last draft broke these rules, fix them: ${failedRules.join(\"; \")}` : \"\",\n    \"\",\n    \"Write two different versions, A and B, with different angles. Return only JSON in exactly this shape:\",\n    '{\"variants\":[{\"variant\":\"A\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[\"#GusKennesaw\"],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"},' +\n      '{\"variant\":\"B\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"}]}',\n    `Use \"hook\" only for TikTok and \"yt_title\"/\"yt_description\" only for YouTube; otherwise null. Character limit for \"caption\": ${rule.char_limit}.`,\n  ].join(\"\\n\");\n}\n\n// Pull the variants out of a Gemini response; returns [] if the reply wasn't usable JSON.\nfunction parseVariants(geminiResponse) {\n  const text = geminiResponse?.candidates?.[0]?.content?.parts?.map((p) => p.text || \"\").join(\"\") || \"\";\n  try {\n    const json = JSON.parse(text.replace(/^```(?:json)?\\s*|\\s*```$/g, \"\"));\n    const list = Array.isArray(json) ? json : json.variants || []; // models sometimes drop the wrapper\n    return list.filter((v) => v && (v.variant === \"A\" || v.variant === \"B\") && typeof v.caption === \"string\");\n  } catch {\n    return [];\n  }\n}\n\nconst norm = (s) => (s || \"\").toLowerCase().replace(/[^a-z0-9]/g, \"\");\n\n// Spec 6.4: every rule a draft breaks. Empty array = passes.\nfunction validateDraft(platform, v, rule, brandRules, otherCaptions) {\n  const issues = [];\n  const tags = (v.hashtags || []).map((t) => (t.startsWith(\"#\") ? t : `#${t}`));\n  const allText = [v.caption, v.hook, v.yt_title, v.yt_description, v.cta].filter(Boolean).join(\" \").toLowerCase();\n  if ((v.caption || \"\").length > rule.char_limit) issues.push(`caption is ${v.caption.length} characters, limit is ${rule.char_limit}`);\n  for (const r of brandRules.filter((b) => b.rule_type === \"banned_phrase\"))\n    if (allText.includes(r.rule_text.toLowerCase())) issues.push(`uses the banned phrase \"${r.rule_text}\" (BR-05)`);\n  if (tags.length < rule.hashtag_min || tags.length > rule.hashtag_max)\n    issues.push(`has ${tags.length} hashtags, needs ${rule.hashtag_min} to ${rule.hashtag_max}`);\n  if ((platform === \"instagram\" || platform === \"tiktok\") && !tags.some((t) => t.toLowerCase() === \"#guskennesaw\"))\n    issues.push(\"missing #GusKennesaw\");\n  if (platform === \"tiktok\" && (!v.hook || v.hook.length > 100)) issues.push(\"TikTok needs a hook of 100 characters or fewer\");\n  if (platform === \"youtube\" && (!v.yt_title || v.yt_title.length > 100)) issues.push(\"YouTube title must be 1 to 100 characters\");\n  if (platform === \"youtube\" && (v.yt_description || \"\").length < 200) issues.push(\"YouTube description must be at least 200 characters\");\n  if (!/kennesaw|2825|575-9026|order/i.test(`${v.cta} ${v.caption}`)) issues.push(\"call to action doesn't mention Kennesaw, the address, or ordering (FR-AI-03)\");\n  if (otherCaptions.some((c) => norm(c) && norm(c) === norm(v.caption))) issues.push(\"caption is identical to another platform's (BR-08)\");\n  if (/—/.test(allText)) issues.push(\"uses an em dash\");\n  return issues;\n}\n\n// Saved-copy backup for a live demo when the AI service is unavailable. Rows are labeled\n// ai_service = \"saved-demo-copy\" so it's never mistaken for real AI output.\nfunction savedDemoCopy(platform, content) {\n  const item = content.menu_item || \"our Southern spicy fried chicken\";\n  const base = {\n    facebook: { caption: `Fresh, hand-battered ${item} is ready at Gus's in Kennesaw. Come see us at 2825 S Main St NW.`, hashtags: [\"#GusKennesaw\"], cta: \"Stop by 2825 S Main St NW, Kennesaw, or order online.\" },\n    instagram: { caption: `Hand-battered, made fresh in Kennesaw. ${item} hits different.`, hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KennesawEats\", \"#KSU\", \"#SouthernFood\"], cta: \"Find us in Kennesaw\" },\n    tiktok: { caption: \"Made fresh all day in Kennesaw.\", hook: \"POV: you finally see how real Southern spicy is made\", hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KSU\"], cta: \"Visit us in Kennesaw\" },\n    youtube: { caption: \"Hand-battered fried chicken in Kennesaw.\", yt_title: \"Hand-Battered Fried Chicken in Kennesaw, GA\", yt_description: \"Watch how every piece of chicken is hand-battered at Gus's World Famous Fried Chicken in Kennesaw. Southern spicy, made fresh all day. Visit us at 2825 S Main St NW, Kennesaw, GA, or order online for pickup and catering.\", hashtags: [\"fried chicken\", \"Kennesaw\"], cta: \"Order online or visit 2825 S Main St NW, Kennesaw\" },\n  }[platform];\n  return [\"A\", \"B\"].map((variant) => ({ variant, hook: null, yt_title: null, yt_description: null, ...base,\n    caption: variant === \"B\" ? `${base.caption} (version B)` : base.caption }));\n}\n\n\n// ---- Saved demo copy ----\nconst content = $('Get submission').first().json;\nconst brandRules = $('Get brand rules').all().map((i) => i.json);\nconst media = (content.content_media || [])[0];\nconst out = [];\nfor (let i = 0; i < $input.all().length; i++) {\n  const plan = $('Plan platforms & build prompts').itemMatching(i).json;\n  const res = $input.all()[i].json;\n  const variants = savedDemoCopy(plan.platform, content); const model = 'saved-demo-copy';\n  if (variants.length < 2) continue; // unusable reply; this platform is reported as missing below\n  out.push({ json: { ...plan, model, variants, media_path: media ? media.file_path : null } });\n}\nreturn out;\n"
+      },
+      "notes": "Last resort for a live demo; labeled saved-demo-copy",
+      "notesInFlow": true
+    },
+    {
+      "id": "7edb2142-37c6-48cf-9f9a-8831b44bf59a",
+      "name": "Read drafts (primary)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Generation logic shared by the n8n Code nodes and the unit tests.\n// Plain JavaScript with no imports: scripts/build-workflows.mjs pastes this file into each Code node.\n// Implements process specs 6.3 (platform prompt rules) and 6.4 (validate AI copy) from M2.\n\nconst PLATFORM_LABEL = { facebook: \"Facebook\", instagram: \"Instagram\", tiktok: \"TikTok\", youtube: \"YouTube\" };\n\n// Spec 6.3 decision tree: what each platform's post must look like.\nconst PLATFORM_BRIEF = {\n  facebook:\n    \"Facebook post on the Kennesaw store's own page. Friendly promotional copy, 1 to 3 short sentences. \" +\n    \"Name the Kennesaw store and include a call to action with the address (2825 S Main St NW, Kennesaw) or ordering/catering info. \" +\n    \"0 to 2 hashtags.\",\n  instagram:\n    \"Instagram caption. Primary text must be 150 characters or fewer, punchy and visual. Put hashtags in the hashtags list, not the caption. \" +\n    \"5 to 10 hashtags, always including #GusKennesaw.\",\n  tiktok:\n    \"TikTok post for a vertical video. A scroll-stopping hook of 100 characters or fewer, then a short caption (300 characters max). \" +\n    \"3 to 5 hashtags, always including #GusKennesaw.\",\n  youtube:\n    \"YouTube Short. A searchable title of 100 characters or fewer that includes a keyword like fried chicken or Kennesaw, \" +\n    \"and a description of at least 200 characters with location and ordering info. Put keywords in the hashtags list (0 to 3).\",\n};\n\nconst CATEGORY_LABEL = {\n  special: \"a special\", event: \"an event\", new_menu_item: \"a new menu item\", behind_the_scenes: \"a behind-the-scenes look\",\n  staff_spotlight: \"a staff spotlight\", customer_photo: \"a customer photo\", poll: \"a poll\", pie_of_the_week: \"the pie of the week\",\n  catering: \"catering\", community: \"community involvement\", origin_story: \"the Mason, Tennessee origin story\",\n};\nconst AUDIENCE_LABEL = {\n  ksu_students: \"KSU students\", families: \"local families\", local_professionals: \"local professionals\", catering_clients: \"catering customers\",\n};\n\n// Which platforms get a draft. TikTok and YouTube need video (spec 6.3), so they're skipped with a reason.\nfunction planPlatforms(content, platforms) {\n  const hasVideo = content.content_type === \"video\";\n  return content.target_platforms.map((name) => {\n    const rule = platforms.find((p) => p.name === name);\n    if (!rule) return { name, skip: `${name}: unknown platform` };\n    if ((name === \"tiktok\" || name === \"youtube\") && !hasVideo)\n      return { name, rule, skip: `${PLATFORM_LABEL[name]} skipped: it needs a video and this post has none.` };\n    return { name, rule };\n  });\n}\n\nfunction buildPrompt({ content, platform, rule, brandRules, campaign, feedback, failedRules }) {\n  const voice = brandRules.filter((r) => r.rule_type === \"voice\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const banned = brandRules.filter((r) => r.rule_type === \"banned_phrase\").map((r) => `\"${r.rule_text}\"`).join(\", \");\n  const hashtagRules = brandRules.filter((r) => r.rule_type === \"hashtag\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const details = [\n    `Post type: ${CATEGORY_LABEL[content.content_category] || content.content_category}`,\n    `Audience: ${AUDIENCE_LABEL[content.target_audience] || content.target_audience}`,\n    content.menu_item ? `Menu item: ${content.menu_item}` : null,\n    campaign ? `Promotion: ${campaign.name}${campaign.offer_terms ? ` (${campaign.offer_terms})` : \"\"}, ${campaign.start_date}${campaign.end_date ? ` to ${campaign.end_date}` : \"\"}` : null,\n    content.event_name ? `Event: ${content.event_name}${content.event_start ? ` on ${content.event_start.replace(\"T\", \" at \").slice(0, 19)}` : \"\"}` : null,\n    `Media: ${content.content_type === \"video\" ? \"a video\" : content.content_type === \"image\" ? \"a photo\" : \"text only\"}`,\n  ].filter(Boolean).join(\"\\n\");\n\n  return [\n    \"You write social media posts for Gus's World Famous Fried Chicken, Kennesaw, Georgia location (2825 S Main St NW). \" +\n      \"Gus's serves hand-battered Southern spicy fried chicken.\",\n    \"\",\n    \"What the store manager wrote:\",\n    `\"\"\"${content.post_text}\"\"\"`,\n    \"\",\n    details,\n    \"\",\n    `Write for: ${PLATFORM_BRIEF[platform]}`,\n    \"\",\n    \"Brand voice:\",\n    voice,\n    hashtagRules,\n    `Never use these phrases: ${banned}.`,\n    \"Only describe what the manager wrote; do not invent details about the photo or video, prices, hours, awards, or menu items.\",\n    \"Do not use em dashes.\",\n    feedback ? `\\nThe manager asked for a new version. Their feedback: \"${feedback}\"` : \"\",\n    failedRules && failedRules.length ? `\\nYour last draft broke these rules, fix them: ${failedRules.join(\"; \")}` : \"\",\n    \"\",\n    \"Write two different versions, A and B, with different angles. Return only JSON in exactly this shape:\",\n    '{\"variants\":[{\"variant\":\"A\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[\"#GusKennesaw\"],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"},' +\n      '{\"variant\":\"B\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"}]}',\n    `Use \"hook\" only for TikTok and \"yt_title\"/\"yt_description\" only for YouTube; otherwise null. Character limit for \"caption\": ${rule.char_limit}.`,\n  ].join(\"\\n\");\n}\n\n// Pull the variants out of a Gemini response; returns [] if the reply wasn't usable JSON.\nfunction parseVariants(geminiResponse) {\n  const text = geminiResponse?.candidates?.[0]?.content?.parts?.map((p) => p.text || \"\").join(\"\") || \"\";\n  try {\n    const json = JSON.parse(text.replace(/^```(?:json)?\\s*|\\s*```$/g, \"\"));\n    const list = Array.isArray(json) ? json : json.variants || []; // models sometimes drop the wrapper\n    return list.filter((v) => v && (v.variant === \"A\" || v.variant === \"B\") && typeof v.caption === \"string\");\n  } catch {\n    return [];\n  }\n}\n\nconst norm = (s) => (s || \"\").toLowerCase().replace(/[^a-z0-9]/g, \"\");\n\n// Spec 6.4: every rule a draft breaks. Empty array = passes.\nfunction validateDraft(platform, v, rule, brandRules, otherCaptions) {\n  const issues = [];\n  const tags = (v.hashtags || []).map((t) => (t.startsWith(\"#\") ? t : `#${t}`));\n  const allText = [v.caption, v.hook, v.yt_title, v.yt_description, v.cta].filter(Boolean).join(\" \").toLowerCase();\n  if ((v.caption || \"\").length > rule.char_limit) issues.push(`caption is ${v.caption.length} characters, limit is ${rule.char_limit}`);\n  for (const r of brandRules.filter((b) => b.rule_type === \"banned_phrase\"))\n    if (allText.includes(r.rule_text.toLowerCase())) issues.push(`uses the banned phrase \"${r.rule_text}\" (BR-05)`);\n  if (tags.length < rule.hashtag_min || tags.length > rule.hashtag_max)\n    issues.push(`has ${tags.length} hashtags, needs ${rule.hashtag_min} to ${rule.hashtag_max}`);\n  if ((platform === \"instagram\" || platform === \"tiktok\") && !tags.some((t) => t.toLowerCase() === \"#guskennesaw\"))\n    issues.push(\"missing #GusKennesaw\");\n  if (platform === \"tiktok\" && (!v.hook || v.hook.length > 100)) issues.push(\"TikTok needs a hook of 100 characters or fewer\");\n  if (platform === \"youtube\" && (!v.yt_title || v.yt_title.length > 100)) issues.push(\"YouTube title must be 1 to 100 characters\");\n  if (platform === \"youtube\" && (v.yt_description || \"\").length < 200) issues.push(\"YouTube description must be at least 200 characters\");\n  if (!/kennesaw|2825|575-9026|order/i.test(`${v.cta} ${v.caption}`)) issues.push(\"call to action doesn't mention Kennesaw, the address, or ordering (FR-AI-03)\");\n  if (otherCaptions.some((c) => norm(c) && norm(c) === norm(v.caption))) issues.push(\"caption is identical to another platform's (BR-08)\");\n  if (/—/.test(allText)) issues.push(\"uses an em dash\");\n  return issues;\n}\n\n// Saved-copy backup for a live demo when the AI service is unavailable. Rows are labeled\n// ai_service = \"saved-demo-copy\" so it's never mistaken for real AI output.\nfunction savedDemoCopy(platform, content) {\n  const item = content.menu_item || \"our Southern spicy fried chicken\";\n  const base = {\n    facebook: { caption: `Fresh, hand-battered ${item} is ready at Gus's in Kennesaw. Come see us at 2825 S Main St NW.`, hashtags: [\"#GusKennesaw\"], cta: \"Stop by 2825 S Main St NW, Kennesaw, or order online.\" },\n    instagram: { caption: `Hand-battered, made fresh in Kennesaw. ${item} hits different.`, hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KennesawEats\", \"#KSU\", \"#SouthernFood\"], cta: \"Find us in Kennesaw\" },\n    tiktok: { caption: \"Made fresh all day in Kennesaw.\", hook: \"POV: you finally see how real Southern spicy is made\", hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KSU\"], cta: \"Visit us in Kennesaw\" },\n    youtube: { caption: \"Hand-battered fried chicken in Kennesaw.\", yt_title: \"Hand-Battered Fried Chicken in Kennesaw, GA\", yt_description: \"Watch how every piece of chicken is hand-battered at Gus's World Famous Fried Chicken in Kennesaw. Southern spicy, made fresh all day. Visit us at 2825 S Main St NW, Kennesaw, GA, or order online for pickup and catering.\", hashtags: [\"fried chicken\", \"Kennesaw\"], cta: \"Order online or visit 2825 S Main St NW, Kennesaw\" },\n  }[platform];\n  return [\"A\", \"B\"].map((variant) => ({ variant, hook: null, yt_title: null, yt_description: null, ...base,\n    caption: variant === \"B\" ? `${base.caption} (version B)` : base.caption }));\n}\n\n\n// ---- Read drafts (primary) ----\nconst content = $('Get submission').first().json;\nconst brandRules = $('Get brand rules').all().map((i) => i.json);\nconst media = (content.content_media || [])[0];\nconst out = [];\nfor (let i = 0; i < $input.all().length; i++) {\n  const plan = $('Plan platforms & build prompts').itemMatching(i).json;\n  const res = $input.all()[i].json;\n  const variants = parseVariants(res); const model = 'gemini-flash-latest';\n  if (variants.length < 2) continue; // unusable reply; this platform is reported as missing below\n  out.push({ json: { ...plan, model, variants, media_path: media ? media.file_path : null } });\n}\nreturn out;\n"
+      },
+      "notesInFlow": true
+    },
+    {
+      "id": "f8482ac0-561c-4343-87ec-f5eb581103ef",
+      "name": "Read drafts (fallback)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Generation logic shared by the n8n Code nodes and the unit tests.\n// Plain JavaScript with no imports: scripts/build-workflows.mjs pastes this file into each Code node.\n// Implements process specs 6.3 (platform prompt rules) and 6.4 (validate AI copy) from M2.\n\nconst PLATFORM_LABEL = { facebook: \"Facebook\", instagram: \"Instagram\", tiktok: \"TikTok\", youtube: \"YouTube\" };\n\n// Spec 6.3 decision tree: what each platform's post must look like.\nconst PLATFORM_BRIEF = {\n  facebook:\n    \"Facebook post on the Kennesaw store's own page. Friendly promotional copy, 1 to 3 short sentences. \" +\n    \"Name the Kennesaw store and include a call to action with the address (2825 S Main St NW, Kennesaw) or ordering/catering info. \" +\n    \"0 to 2 hashtags.\",\n  instagram:\n    \"Instagram caption. Primary text must be 150 characters or fewer, punchy and visual. Put hashtags in the hashtags list, not the caption. \" +\n    \"5 to 10 hashtags, always including #GusKennesaw.\",\n  tiktok:\n    \"TikTok post for a vertical video. A scroll-stopping hook of 100 characters or fewer, then a short caption (300 characters max). \" +\n    \"3 to 5 hashtags, always including #GusKennesaw.\",\n  youtube:\n    \"YouTube Short. A searchable title of 100 characters or fewer that includes a keyword like fried chicken or Kennesaw, \" +\n    \"and a description of at least 200 characters with location and ordering info. Put keywords in the hashtags list (0 to 3).\",\n};\n\nconst CATEGORY_LABEL = {\n  special: \"a special\", event: \"an event\", new_menu_item: \"a new menu item\", behind_the_scenes: \"a behind-the-scenes look\",\n  staff_spotlight: \"a staff spotlight\", customer_photo: \"a customer photo\", poll: \"a poll\", pie_of_the_week: \"the pie of the week\",\n  catering: \"catering\", community: \"community involvement\", origin_story: \"the Mason, Tennessee origin story\",\n};\nconst AUDIENCE_LABEL = {\n  ksu_students: \"KSU students\", families: \"local families\", local_professionals: \"local professionals\", catering_clients: \"catering customers\",\n};\n\n// Which platforms get a draft. TikTok and YouTube need video (spec 6.3), so they're skipped with a reason.\nfunction planPlatforms(content, platforms) {\n  const hasVideo = content.content_type === \"video\";\n  return content.target_platforms.map((name) => {\n    const rule = platforms.find((p) => p.name === name);\n    if (!rule) return { name, skip: `${name}: unknown platform` };\n    if ((name === \"tiktok\" || name === \"youtube\") && !hasVideo)\n      return { name, rule, skip: `${PLATFORM_LABEL[name]} skipped: it needs a video and this post has none.` };\n    return { name, rule };\n  });\n}\n\nfunction buildPrompt({ content, platform, rule, brandRules, campaign, feedback, failedRules }) {\n  const voice = brandRules.filter((r) => r.rule_type === \"voice\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const banned = brandRules.filter((r) => r.rule_type === \"banned_phrase\").map((r) => `\"${r.rule_text}\"`).join(\", \");\n  const hashtagRules = brandRules.filter((r) => r.rule_type === \"hashtag\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const details = [\n    `Post type: ${CATEGORY_LABEL[content.content_category] || content.content_category}`,\n    `Audience: ${AUDIENCE_LABEL[content.target_audience] || content.target_audience}`,\n    content.menu_item ? `Menu item: ${content.menu_item}` : null,\n    campaign ? `Promotion: ${campaign.name}${campaign.offer_terms ? ` (${campaign.offer_terms})` : \"\"}, ${campaign.start_date}${campaign.end_date ? ` to ${campaign.end_date}` : \"\"}` : null,\n    content.event_name ? `Event: ${content.event_name}${content.event_start ? ` on ${content.event_start.replace(\"T\", \" at \").slice(0, 19)}` : \"\"}` : null,\n    `Media: ${content.content_type === \"video\" ? \"a video\" : content.content_type === \"image\" ? \"a photo\" : \"text only\"}`,\n  ].filter(Boolean).join(\"\\n\");\n\n  return [\n    \"You write social media posts for Gus's World Famous Fried Chicken, Kennesaw, Georgia location (2825 S Main St NW). \" +\n      \"Gus's serves hand-battered Southern spicy fried chicken.\",\n    \"\",\n    \"What the store manager wrote:\",\n    `\"\"\"${content.post_text}\"\"\"`,\n    \"\",\n    details,\n    \"\",\n    `Write for: ${PLATFORM_BRIEF[platform]}`,\n    \"\",\n    \"Brand voice:\",\n    voice,\n    hashtagRules,\n    `Never use these phrases: ${banned}.`,\n    \"Only describe what the manager wrote; do not invent details about the photo or video, prices, hours, awards, or menu items.\",\n    \"Do not use em dashes.\",\n    feedback ? `\\nThe manager asked for a new version. Their feedback: \"${feedback}\"` : \"\",\n    failedRules && failedRules.length ? `\\nYour last draft broke these rules, fix them: ${failedRules.join(\"; \")}` : \"\",\n    \"\",\n    \"Write two different versions, A and B, with different angles. Return only JSON in exactly this shape:\",\n    '{\"variants\":[{\"variant\":\"A\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[\"#GusKennesaw\"],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"},' +\n      '{\"variant\":\"B\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"}]}',\n    `Use \"hook\" only for TikTok and \"yt_title\"/\"yt_description\" only for YouTube; otherwise null. Character limit for \"caption\": ${rule.char_limit}.`,\n  ].join(\"\\n\");\n}\n\n// Pull the variants out of a Gemini response; returns [] if the reply wasn't usable JSON.\nfunction parseVariants(geminiResponse) {\n  const text = geminiResponse?.candidates?.[0]?.content?.parts?.map((p) => p.text || \"\").join(\"\") || \"\";\n  try {\n    const json = JSON.parse(text.replace(/^```(?:json)?\\s*|\\s*```$/g, \"\"));\n    const list = Array.isArray(json) ? json : json.variants || []; // models sometimes drop the wrapper\n    return list.filter((v) => v && (v.variant === \"A\" || v.variant === \"B\") && typeof v.caption === \"string\");\n  } catch {\n    return [];\n  }\n}\n\nconst norm = (s) => (s || \"\").toLowerCase().replace(/[^a-z0-9]/g, \"\");\n\n// Spec 6.4: every rule a draft breaks. Empty array = passes.\nfunction validateDraft(platform, v, rule, brandRules, otherCaptions) {\n  const issues = [];\n  const tags = (v.hashtags || []).map((t) => (t.startsWith(\"#\") ? t : `#${t}`));\n  const allText = [v.caption, v.hook, v.yt_title, v.yt_description, v.cta].filter(Boolean).join(\" \").toLowerCase();\n  if ((v.caption || \"\").length > rule.char_limit) issues.push(`caption is ${v.caption.length} characters, limit is ${rule.char_limit}`);\n  for (const r of brandRules.filter((b) => b.rule_type === \"banned_phrase\"))\n    if (allText.includes(r.rule_text.toLowerCase())) issues.push(`uses the banned phrase \"${r.rule_text}\" (BR-05)`);\n  if (tags.length < rule.hashtag_min || tags.length > rule.hashtag_max)\n    issues.push(`has ${tags.length} hashtags, needs ${rule.hashtag_min} to ${rule.hashtag_max}`);\n  if ((platform === \"instagram\" || platform === \"tiktok\") && !tags.some((t) => t.toLowerCase() === \"#guskennesaw\"))\n    issues.push(\"missing #GusKennesaw\");\n  if (platform === \"tiktok\" && (!v.hook || v.hook.length > 100)) issues.push(\"TikTok needs a hook of 100 characters or fewer\");\n  if (platform === \"youtube\" && (!v.yt_title || v.yt_title.length > 100)) issues.push(\"YouTube title must be 1 to 100 characters\");\n  if (platform === \"youtube\" && (v.yt_description || \"\").length < 200) issues.push(\"YouTube description must be at least 200 characters\");\n  if (!/kennesaw|2825|575-9026|order/i.test(`${v.cta} ${v.caption}`)) issues.push(\"call to action doesn't mention Kennesaw, the address, or ordering (FR-AI-03)\");\n  if (otherCaptions.some((c) => norm(c) && norm(c) === norm(v.caption))) issues.push(\"caption is identical to another platform's (BR-08)\");\n  if (/—/.test(allText)) issues.push(\"uses an em dash\");\n  return issues;\n}\n\n// Saved-copy backup for a live demo when the AI service is unavailable. Rows are labeled\n// ai_service = \"saved-demo-copy\" so it's never mistaken for real AI output.\nfunction savedDemoCopy(platform, content) {\n  const item = content.menu_item || \"our Southern spicy fried chicken\";\n  const base = {\n    facebook: { caption: `Fresh, hand-battered ${item} is ready at Gus's in Kennesaw. Come see us at 2825 S Main St NW.`, hashtags: [\"#GusKennesaw\"], cta: \"Stop by 2825 S Main St NW, Kennesaw, or order online.\" },\n    instagram: { caption: `Hand-battered, made fresh in Kennesaw. ${item} hits different.`, hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KennesawEats\", \"#KSU\", \"#SouthernFood\"], cta: \"Find us in Kennesaw\" },\n    tiktok: { caption: \"Made fresh all day in Kennesaw.\", hook: \"POV: you finally see how real Southern spicy is made\", hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KSU\"], cta: \"Visit us in Kennesaw\" },\n    youtube: { caption: \"Hand-battered fried chicken in Kennesaw.\", yt_title: \"Hand-Battered Fried Chicken in Kennesaw, GA\", yt_description: \"Watch how every piece of chicken is hand-battered at Gus's World Famous Fried Chicken in Kennesaw. Southern spicy, made fresh all day. Visit us at 2825 S Main St NW, Kennesaw, GA, or order online for pickup and catering.\", hashtags: [\"fried chicken\", \"Kennesaw\"], cta: \"Order online or visit 2825 S Main St NW, Kennesaw\" },\n  }[platform];\n  return [\"A\", \"B\"].map((variant) => ({ variant, hook: null, yt_title: null, yt_description: null, ...base,\n    caption: variant === \"B\" ? `${base.caption} (version B)` : base.caption }));\n}\n\n\n// ---- Read drafts (fallback) ----\nconst content = $('Get submission').first().json;\nconst brandRules = $('Get brand rules').all().map((i) => i.json);\nconst media = (content.content_media || [])[0];\nconst out = [];\nfor (let i = 0; i < $input.all().length; i++) {\n  const plan = $('Plan platforms & build prompts').itemMatching(i).json;\n  const res = $input.all()[i].json;\n  const variants = parseVariants(res); const model = 'gemini-flash-lite-latest';\n  if (variants.length < 2) continue; // unusable reply; this platform is reported as missing below\n  out.push({ json: { ...plan, model, variants, media_path: media ? media.file_path : null } });\n}\nreturn out;\n"
+      },
+      "notesInFlow": true
+    },
+    {
+      "id": "5ee0edfb-5ff3-43f4-b5ab-19d09d71a0a9",
+      "name": "Check platform rules",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Generation logic shared by the n8n Code nodes and the unit tests.\n// Plain JavaScript with no imports: scripts/build-workflows.mjs pastes this file into each Code node.\n// Implements process specs 6.3 (platform prompt rules) and 6.4 (validate AI copy) from M2.\n\nconst PLATFORM_LABEL = { facebook: \"Facebook\", instagram: \"Instagram\", tiktok: \"TikTok\", youtube: \"YouTube\" };\n\n// Spec 6.3 decision tree: what each platform's post must look like.\nconst PLATFORM_BRIEF = {\n  facebook:\n    \"Facebook post on the Kennesaw store's own page. Friendly promotional copy, 1 to 3 short sentences. \" +\n    \"Name the Kennesaw store and include a call to action with the address (2825 S Main St NW, Kennesaw) or ordering/catering info. \" +\n    \"0 to 2 hashtags.\",\n  instagram:\n    \"Instagram caption. Primary text must be 150 characters or fewer, punchy and visual. Put hashtags in the hashtags list, not the caption. \" +\n    \"5 to 10 hashtags, always including #GusKennesaw.\",\n  tiktok:\n    \"TikTok post for a vertical video. A scroll-stopping hook of 100 characters or fewer, then a short caption (300 characters max). \" +\n    \"3 to 5 hashtags, always including #GusKennesaw.\",\n  youtube:\n    \"YouTube Short. A searchable title of 100 characters or fewer that includes a keyword like fried chicken or Kennesaw, \" +\n    \"and a description of at least 200 characters with location and ordering info. Put keywords in the hashtags list (0 to 3).\",\n};\n\nconst CATEGORY_LABEL = {\n  special: \"a special\", event: \"an event\", new_menu_item: \"a new menu item\", behind_the_scenes: \"a behind-the-scenes look\",\n  staff_spotlight: \"a staff spotlight\", customer_photo: \"a customer photo\", poll: \"a poll\", pie_of_the_week: \"the pie of the week\",\n  catering: \"catering\", community: \"community involvement\", origin_story: \"the Mason, Tennessee origin story\",\n};\nconst AUDIENCE_LABEL = {\n  ksu_students: \"KSU students\", families: \"local families\", local_professionals: \"local professionals\", catering_clients: \"catering customers\",\n};\n\n// Which platforms get a draft. TikTok and YouTube need video (spec 6.3), so they're skipped with a reason.\nfunction planPlatforms(content, platforms) {\n  const hasVideo = content.content_type === \"video\";\n  return content.target_platforms.map((name) => {\n    const rule = platforms.find((p) => p.name === name);\n    if (!rule) return { name, skip: `${name}: unknown platform` };\n    if ((name === \"tiktok\" || name === \"youtube\") && !hasVideo)\n      return { name, rule, skip: `${PLATFORM_LABEL[name]} skipped: it needs a video and this post has none.` };\n    return { name, rule };\n  });\n}\n\nfunction buildPrompt({ content, platform, rule, brandRules, campaign, feedback, failedRules }) {\n  const voice = brandRules.filter((r) => r.rule_type === \"voice\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const banned = brandRules.filter((r) => r.rule_type === \"banned_phrase\").map((r) => `\"${r.rule_text}\"`).join(\", \");\n  const hashtagRules = brandRules.filter((r) => r.rule_type === \"hashtag\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const details = [\n    `Post type: ${CATEGORY_LABEL[content.content_category] || content.content_category}`,\n    `Audience: ${AUDIENCE_LABEL[content.target_audience] || content.target_audience}`,\n    content.menu_item ? `Menu item: ${content.menu_item}` : null,\n    campaign ? `Promotion: ${campaign.name}${campaign.offer_terms ? ` (${campaign.offer_terms})` : \"\"}, ${campaign.start_date}${campaign.end_date ? ` to ${campaign.end_date}` : \"\"}` : null,\n    content.event_name ? `Event: ${content.event_name}${content.event_start ? ` on ${content.event_start.replace(\"T\", \" at \").slice(0, 19)}` : \"\"}` : null,\n    `Media: ${content.content_type === \"video\" ? \"a video\" : content.content_type === \"image\" ? \"a photo\" : \"text only\"}`,\n  ].filter(Boolean).join(\"\\n\");\n\n  return [\n    \"You write social media posts for Gus's World Famous Fried Chicken, Kennesaw, Georgia location (2825 S Main St NW). \" +\n      \"Gus's serves hand-battered Southern spicy fried chicken.\",\n    \"\",\n    \"What the store manager wrote:\",\n    `\"\"\"${content.post_text}\"\"\"`,\n    \"\",\n    details,\n    \"\",\n    `Write for: ${PLATFORM_BRIEF[platform]}`,\n    \"\",\n    \"Brand voice:\",\n    voice,\n    hashtagRules,\n    `Never use these phrases: ${banned}.`,\n    \"Only describe what the manager wrote; do not invent details about the photo or video, prices, hours, awards, or menu items.\",\n    \"Do not use em dashes.\",\n    feedback ? `\\nThe manager asked for a new version. Their feedback: \"${feedback}\"` : \"\",\n    failedRules && failedRules.length ? `\\nYour last draft broke these rules, fix them: ${failedRules.join(\"; \")}` : \"\",\n    \"\",\n    \"Write two different versions, A and B, with different angles. Return only JSON in exactly this shape:\",\n    '{\"variants\":[{\"variant\":\"A\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[\"#GusKennesaw\"],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"},' +\n      '{\"variant\":\"B\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"}]}',\n    `Use \"hook\" only for TikTok and \"yt_title\"/\"yt_description\" only for YouTube; otherwise null. Character limit for \"caption\": ${rule.char_limit}.`,\n  ].join(\"\\n\");\n}\n\n// Pull the variants out of a Gemini response; returns [] if the reply wasn't usable JSON.\nfunction parseVariants(geminiResponse) {\n  const text = geminiResponse?.candidates?.[0]?.content?.parts?.map((p) => p.text || \"\").join(\"\") || \"\";\n  try {\n    const json = JSON.parse(text.replace(/^```(?:json)?\\s*|\\s*```$/g, \"\"));\n    const list = Array.isArray(json) ? json : json.variants || []; // models sometimes drop the wrapper\n    return list.filter((v) => v && (v.variant === \"A\" || v.variant === \"B\") && typeof v.caption === \"string\");\n  } catch {\n    return [];\n  }\n}\n\nconst norm = (s) => (s || \"\").toLowerCase().replace(/[^a-z0-9]/g, \"\");\n\n// Spec 6.4: every rule a draft breaks. Empty array = passes.\nfunction validateDraft(platform, v, rule, brandRules, otherCaptions) {\n  const issues = [];\n  const tags = (v.hashtags || []).map((t) => (t.startsWith(\"#\") ? t : `#${t}`));\n  const allText = [v.caption, v.hook, v.yt_title, v.yt_description, v.cta].filter(Boolean).join(\" \").toLowerCase();\n  if ((v.caption || \"\").length > rule.char_limit) issues.push(`caption is ${v.caption.length} characters, limit is ${rule.char_limit}`);\n  for (const r of brandRules.filter((b) => b.rule_type === \"banned_phrase\"))\n    if (allText.includes(r.rule_text.toLowerCase())) issues.push(`uses the banned phrase \"${r.rule_text}\" (BR-05)`);\n  if (tags.length < rule.hashtag_min || tags.length > rule.hashtag_max)\n    issues.push(`has ${tags.length} hashtags, needs ${rule.hashtag_min} to ${rule.hashtag_max}`);\n  if ((platform === \"instagram\" || platform === \"tiktok\") && !tags.some((t) => t.toLowerCase() === \"#guskennesaw\"))\n    issues.push(\"missing #GusKennesaw\");\n  if (platform === \"tiktok\" && (!v.hook || v.hook.length > 100)) issues.push(\"TikTok needs a hook of 100 characters or fewer\");\n  if (platform === \"youtube\" && (!v.yt_title || v.yt_title.length > 100)) issues.push(\"YouTube title must be 1 to 100 characters\");\n  if (platform === \"youtube\" && (v.yt_description || \"\").length < 200) issues.push(\"YouTube description must be at least 200 characters\");\n  if (!/kennesaw|2825|575-9026|order/i.test(`${v.cta} ${v.caption}`)) issues.push(\"call to action doesn't mention Kennesaw, the address, or ordering (FR-AI-03)\");\n  if (otherCaptions.some((c) => norm(c) && norm(c) === norm(v.caption))) issues.push(\"caption is identical to another platform's (BR-08)\");\n  if (/—/.test(allText)) issues.push(\"uses an em dash\");\n  return issues;\n}\n\n// Saved-copy backup for a live demo when the AI service is unavailable. Rows are labeled\n// ai_service = \"saved-demo-copy\" so it's never mistaken for real AI output.\nfunction savedDemoCopy(platform, content) {\n  const item = content.menu_item || \"our Southern spicy fried chicken\";\n  const base = {\n    facebook: { caption: `Fresh, hand-battered ${item} is ready at Gus's in Kennesaw. Come see us at 2825 S Main St NW.`, hashtags: [\"#GusKennesaw\"], cta: \"Stop by 2825 S Main St NW, Kennesaw, or order online.\" },\n    instagram: { caption: `Hand-battered, made fresh in Kennesaw. ${item} hits different.`, hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KennesawEats\", \"#KSU\", \"#SouthernFood\"], cta: \"Find us in Kennesaw\" },\n    tiktok: { caption: \"Made fresh all day in Kennesaw.\", hook: \"POV: you finally see how real Southern spicy is made\", hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KSU\"], cta: \"Visit us in Kennesaw\" },\n    youtube: { caption: \"Hand-battered fried chicken in Kennesaw.\", yt_title: \"Hand-Battered Fried Chicken in Kennesaw, GA\", yt_description: \"Watch how every piece of chicken is hand-battered at Gus's World Famous Fried Chicken in Kennesaw. Southern spicy, made fresh all day. Visit us at 2825 S Main St NW, Kennesaw, GA, or order online for pickup and catering.\", hashtags: [\"fried chicken\", \"Kennesaw\"], cta: \"Order online or visit 2825 S Main St NW, Kennesaw\" },\n  }[platform];\n  return [\"A\", \"B\"].map((variant) => ({ variant, hook: null, yt_title: null, yt_description: null, ...base,\n    caption: variant === \"B\" ? `${base.caption} (version B)` : base.caption }));\n}\n\n\n// ---- Check platform rules ----\nconst brandRules = $('Get brand rules').all().map((i) => i.json);\nconst items = $input.all().map((i) => i.json);\nreturn items.map((it) => {\n  const others = items.filter((o) => o.platform !== it.platform).flatMap((o) => o.variants.map((v) => v.caption));\n  const issues = it.variants.map((v) => validateDraft(it.platform, v, it.rule, brandRules, others));\n  return { json: { ...it, issues, needsRevision: issues.some((list) => list.length > 0) && it.model !== 'saved-demo-copy' } };\n});\n"
+      },
+      "notes": "Spec 6.4: limits, hashtags, banned phrases, local CTA, duplicates",
+      "notesInFlow": true
+    },
+    {
+      "id": "30c199dc-9981-4e09-8eb2-918eaa4bdf01",
+      "name": "Needs revision?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3380,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "d882a9ee-86b0-4c9c-af2c-779969c7d137",
+              "leftValue": "={{ $json.needsRevision }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "266e91ea-5f8b-4094-a9cd-5c8f3181abfa",
+      "name": "Build revision prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3640,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Generation logic shared by the n8n Code nodes and the unit tests.\n// Plain JavaScript with no imports: scripts/build-workflows.mjs pastes this file into each Code node.\n// Implements process specs 6.3 (platform prompt rules) and 6.4 (validate AI copy) from M2.\n\nconst PLATFORM_LABEL = { facebook: \"Facebook\", instagram: \"Instagram\", tiktok: \"TikTok\", youtube: \"YouTube\" };\n\n// Spec 6.3 decision tree: what each platform's post must look like.\nconst PLATFORM_BRIEF = {\n  facebook:\n    \"Facebook post on the Kennesaw store's own page. Friendly promotional copy, 1 to 3 short sentences. \" +\n    \"Name the Kennesaw store and include a call to action with the address (2825 S Main St NW, Kennesaw) or ordering/catering info. \" +\n    \"0 to 2 hashtags.\",\n  instagram:\n    \"Instagram caption. Primary text must be 150 characters or fewer, punchy and visual. Put hashtags in the hashtags list, not the caption. \" +\n    \"5 to 10 hashtags, always including #GusKennesaw.\",\n  tiktok:\n    \"TikTok post for a vertical video. A scroll-stopping hook of 100 characters or fewer, then a short caption (300 characters max). \" +\n    \"3 to 5 hashtags, always including #GusKennesaw.\",\n  youtube:\n    \"YouTube Short. A searchable title of 100 characters or fewer that includes a keyword like fried chicken or Kennesaw, \" +\n    \"and a description of at least 200 characters with location and ordering info. Put keywords in the hashtags list (0 to 3).\",\n};\n\nconst CATEGORY_LABEL = {\n  special: \"a special\", event: \"an event\", new_menu_item: \"a new menu item\", behind_the_scenes: \"a behind-the-scenes look\",\n  staff_spotlight: \"a staff spotlight\", customer_photo: \"a customer photo\", poll: \"a poll\", pie_of_the_week: \"the pie of the week\",\n  catering: \"catering\", community: \"community involvement\", origin_story: \"the Mason, Tennessee origin story\",\n};\nconst AUDIENCE_LABEL = {\n  ksu_students: \"KSU students\", families: \"local families\", local_professionals: \"local professionals\", catering_clients: \"catering customers\",\n};\n\n// Which platforms get a draft. TikTok and YouTube need video (spec 6.3), so they're skipped with a reason.\nfunction planPlatforms(content, platforms) {\n  const hasVideo = content.content_type === \"video\";\n  return content.target_platforms.map((name) => {\n    const rule = platforms.find((p) => p.name === name);\n    if (!rule) return { name, skip: `${name}: unknown platform` };\n    if ((name === \"tiktok\" || name === \"youtube\") && !hasVideo)\n      return { name, rule, skip: `${PLATFORM_LABEL[name]} skipped: it needs a video and this post has none.` };\n    return { name, rule };\n  });\n}\n\nfunction buildPrompt({ content, platform, rule, brandRules, campaign, feedback, failedRules }) {\n  const voice = brandRules.filter((r) => r.rule_type === \"voice\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const banned = brandRules.filter((r) => r.rule_type === \"banned_phrase\").map((r) => `\"${r.rule_text}\"`).join(\", \");\n  const hashtagRules = brandRules.filter((r) => r.rule_type === \"hashtag\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const details = [\n    `Post type: ${CATEGORY_LABEL[content.content_category] || content.content_category}`,\n    `Audience: ${AUDIENCE_LABEL[content.target_audience] || content.target_audience}`,\n    content.menu_item ? `Menu item: ${content.menu_item}` : null,\n    campaign ? `Promotion: ${campaign.name}${campaign.offer_terms ? ` (${campaign.offer_terms})` : \"\"}, ${campaign.start_date}${campaign.end_date ? ` to ${campaign.end_date}` : \"\"}` : null,\n    content.event_name ? `Event: ${content.event_name}${content.event_start ? ` on ${content.event_start.replace(\"T\", \" at \").slice(0, 19)}` : \"\"}` : null,\n    `Media: ${content.content_type === \"video\" ? \"a video\" : content.content_type === \"image\" ? \"a photo\" : \"text only\"}`,\n  ].filter(Boolean).join(\"\\n\");\n\n  return [\n    \"You write social media posts for Gus's World Famous Fried Chicken, Kennesaw, Georgia location (2825 S Main St NW). \" +\n      \"Gus's serves hand-battered Southern spicy fried chicken.\",\n    \"\",\n    \"What the store manager wrote:\",\n    `\"\"\"${content.post_text}\"\"\"`,\n    \"\",\n    details,\n    \"\",\n    `Write for: ${PLATFORM_BRIEF[platform]}`,\n    \"\",\n    \"Brand voice:\",\n    voice,\n    hashtagRules,\n    `Never use these phrases: ${banned}.`,\n    \"Only describe what the manager wrote; do not invent details about the photo or video, prices, hours, awards, or menu items.\",\n    \"Do not use em dashes.\",\n    feedback ? `\\nThe manager asked for a new version. Their feedback: \"${feedback}\"` : \"\",\n    failedRules && failedRules.length ? `\\nYour last draft broke these rules, fix them: ${failedRules.join(\"; \")}` : \"\",\n    \"\",\n    \"Write two different versions, A and B, with different angles. Return only JSON in exactly this shape:\",\n    '{\"variants\":[{\"variant\":\"A\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[\"#GusKennesaw\"],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"},' +\n      '{\"variant\":\"B\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"}]}',\n    `Use \"hook\" only for TikTok and \"yt_title\"/\"yt_description\" only for YouTube; otherwise null. Character limit for \"caption\": ${rule.char_limit}.`,\n  ].join(\"\\n\");\n}\n\n// Pull the variants out of a Gemini response; returns [] if the reply wasn't usable JSON.\nfunction parseVariants(geminiResponse) {\n  const text = geminiResponse?.candidates?.[0]?.content?.parts?.map((p) => p.text || \"\").join(\"\") || \"\";\n  try {\n    const json = JSON.parse(text.replace(/^```(?:json)?\\s*|\\s*```$/g, \"\"));\n    const list = Array.isArray(json) ? json : json.variants || []; // models sometimes drop the wrapper\n    return list.filter((v) => v && (v.variant === \"A\" || v.variant === \"B\") && typeof v.caption === \"string\");\n  } catch {\n    return [];\n  }\n}\n\nconst norm = (s) => (s || \"\").toLowerCase().replace(/[^a-z0-9]/g, \"\");\n\n// Spec 6.4: every rule a draft breaks. Empty array = passes.\nfunction validateDraft(platform, v, rule, brandRules, otherCaptions) {\n  const issues = [];\n  const tags = (v.hashtags || []).map((t) => (t.startsWith(\"#\") ? t : `#${t}`));\n  const allText = [v.caption, v.hook, v.yt_title, v.yt_description, v.cta].filter(Boolean).join(\" \").toLowerCase();\n  if ((v.caption || \"\").length > rule.char_limit) issues.push(`caption is ${v.caption.length} characters, limit is ${rule.char_limit}`);\n  for (const r of brandRules.filter((b) => b.rule_type === \"banned_phrase\"))\n    if (allText.includes(r.rule_text.toLowerCase())) issues.push(`uses the banned phrase \"${r.rule_text}\" (BR-05)`);\n  if (tags.length < rule.hashtag_min || tags.length > rule.hashtag_max)\n    issues.push(`has ${tags.length} hashtags, needs ${rule.hashtag_min} to ${rule.hashtag_max}`);\n  if ((platform === \"instagram\" || platform === \"tiktok\") && !tags.some((t) => t.toLowerCase() === \"#guskennesaw\"))\n    issues.push(\"missing #GusKennesaw\");\n  if (platform === \"tiktok\" && (!v.hook || v.hook.length > 100)) issues.push(\"TikTok needs a hook of 100 characters or fewer\");\n  if (platform === \"youtube\" && (!v.yt_title || v.yt_title.length > 100)) issues.push(\"YouTube title must be 1 to 100 characters\");\n  if (platform === \"youtube\" && (v.yt_description || \"\").length < 200) issues.push(\"YouTube description must be at least 200 characters\");\n  if (!/kennesaw|2825|575-9026|order/i.test(`${v.cta} ${v.caption}`)) issues.push(\"call to action doesn't mention Kennesaw, the address, or ordering (FR-AI-03)\");\n  if (otherCaptions.some((c) => norm(c) && norm(c) === norm(v.caption))) issues.push(\"caption is identical to another platform's (BR-08)\");\n  if (/—/.test(allText)) issues.push(\"uses an em dash\");\n  return issues;\n}\n\n// Saved-copy backup for a live demo when the AI service is unavailable. Rows are labeled\n// ai_service = \"saved-demo-copy\" so it's never mistaken for real AI output.\nfunction savedDemoCopy(platform, content) {\n  const item = content.menu_item || \"our Southern spicy fried chicken\";\n  const base = {\n    facebook: { caption: `Fresh, hand-battered ${item} is ready at Gus's in Kennesaw. Come see us at 2825 S Main St NW.`, hashtags: [\"#GusKennesaw\"], cta: \"Stop by 2825 S Main St NW, Kennesaw, or order online.\" },\n    instagram: { caption: `Hand-battered, made fresh in Kennesaw. ${item} hits different.`, hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KennesawEats\", \"#KSU\", \"#SouthernFood\"], cta: \"Find us in Kennesaw\" },\n    tiktok: { caption: \"Made fresh all day in Kennesaw.\", hook: \"POV: you finally see how real Southern spicy is made\", hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KSU\"], cta: \"Visit us in Kennesaw\" },\n    youtube: { caption: \"Hand-battered fried chicken in Kennesaw.\", yt_title: \"Hand-Battered Fried Chicken in Kennesaw, GA\", yt_description: \"Watch how every piece of chicken is hand-battered at Gus's World Famous Fried Chicken in Kennesaw. Southern spicy, made fresh all day. Visit us at 2825 S Main St NW, Kennesaw, GA, or order online for pickup and catering.\", hashtags: [\"fried chicken\", \"Kennesaw\"], cta: \"Order online or visit 2825 S Main St NW, Kennesaw\" },\n  }[platform];\n  return [\"A\", \"B\"].map((variant) => ({ variant, hook: null, yt_title: null, yt_description: null, ...base,\n    caption: variant === \"B\" ? `${base.caption} (version B)` : base.caption }));\n}\n\n\n// ---- Build revision prompt ----\nconst content = $('Get submission').first().json;\nconst brandRules = $('Get brand rules').all().map((i) => i.json);\nreturn $input.all().map(({ json: it }) => {\n  const failed = [...new Set(it.issues.flat())];\n  return { json: { ...it, failed, body: {\n    contents: [{ parts: [{ text: buildPrompt({ content, platform: it.platform, rule: it.rule, brandRules, campaign: content.campaign, failedRules: failed }) }] }],\n    generationConfig: { responseMimeType: \"application/json\", temperature: 0.7 },\n  } } };\n});\n"
+      },
+      "notes": "Tells the AI exactly which rules it broke",
+      "notesInFlow": true
+    },
+    {
+      "id": "568bfd9d-cf22-421f-b4b1-710105b91b18",
+      "name": "Gemini (revision)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3900,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-goog-api-key",
+              "value": "={{ $env.GEMINI_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "notesInFlow": true,
+      "notes": "Uses the lighter model, which is rarely busy"
+    },
+    {
+      "id": "518af394-2d64-497e-a32a-84d29ef9868b",
+      "name": "Re-check revision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4160,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Generation logic shared by the n8n Code nodes and the unit tests.\n// Plain JavaScript with no imports: scripts/build-workflows.mjs pastes this file into each Code node.\n// Implements process specs 6.3 (platform prompt rules) and 6.4 (validate AI copy) from M2.\n\nconst PLATFORM_LABEL = { facebook: \"Facebook\", instagram: \"Instagram\", tiktok: \"TikTok\", youtube: \"YouTube\" };\n\n// Spec 6.3 decision tree: what each platform's post must look like.\nconst PLATFORM_BRIEF = {\n  facebook:\n    \"Facebook post on the Kennesaw store's own page. Friendly promotional copy, 1 to 3 short sentences. \" +\n    \"Name the Kennesaw store and include a call to action with the address (2825 S Main St NW, Kennesaw) or ordering/catering info. \" +\n    \"0 to 2 hashtags.\",\n  instagram:\n    \"Instagram caption. Primary text must be 150 characters or fewer, punchy and visual. Put hashtags in the hashtags list, not the caption. \" +\n    \"5 to 10 hashtags, always including #GusKennesaw.\",\n  tiktok:\n    \"TikTok post for a vertical video. A scroll-stopping hook of 100 characters or fewer, then a short caption (300 characters max). \" +\n    \"3 to 5 hashtags, always including #GusKennesaw.\",\n  youtube:\n    \"YouTube Short. A searchable title of 100 characters or fewer that includes a keyword like fried chicken or Kennesaw, \" +\n    \"and a description of at least 200 characters with location and ordering info. Put keywords in the hashtags list (0 to 3).\",\n};\n\nconst CATEGORY_LABEL = {\n  special: \"a special\", event: \"an event\", new_menu_item: \"a new menu item\", behind_the_scenes: \"a behind-the-scenes look\",\n  staff_spotlight: \"a staff spotlight\", customer_photo: \"a customer photo\", poll: \"a poll\", pie_of_the_week: \"the pie of the week\",\n  catering: \"catering\", community: \"community involvement\", origin_story: \"the Mason, Tennessee origin story\",\n};\nconst AUDIENCE_LABEL = {\n  ksu_students: \"KSU students\", families: \"local families\", local_professionals: \"local professionals\", catering_clients: \"catering customers\",\n};\n\n// Which platforms get a draft. TikTok and YouTube need video (spec 6.3), so they're skipped with a reason.\nfunction planPlatforms(content, platforms) {\n  const hasVideo = content.content_type === \"video\";\n  return content.target_platforms.map((name) => {\n    const rule = platforms.find((p) => p.name === name);\n    if (!rule) return { name, skip: `${name}: unknown platform` };\n    if ((name === \"tiktok\" || name === \"youtube\") && !hasVideo)\n      return { name, rule, skip: `${PLATFORM_LABEL[name]} skipped: it needs a video and this post has none.` };\n    return { name, rule };\n  });\n}\n\nfunction buildPrompt({ content, platform, rule, brandRules, campaign, feedback, failedRules }) {\n  const voice = brandRules.filter((r) => r.rule_type === \"voice\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const banned = brandRules.filter((r) => r.rule_type === \"banned_phrase\").map((r) => `\"${r.rule_text}\"`).join(\", \");\n  const hashtagRules = brandRules.filter((r) => r.rule_type === \"hashtag\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const details = [\n    `Post type: ${CATEGORY_LABEL[content.content_category] || content.content_category}`,\n    `Audience: ${AUDIENCE_LABEL[content.target_audience] || content.target_audience}`,\n    content.menu_item ? `Menu item: ${content.menu_item}` : null,\n    campaign ? `Promotion: ${campaign.name}${campaign.offer_terms ? ` (${campaign.offer_terms})` : \"\"}, ${campaign.start_date}${campaign.end_date ? ` to ${campaign.end_date}` : \"\"}` : null,\n    content.event_name ? `Event: ${content.event_name}${content.event_start ? ` on ${content.event_start.replace(\"T\", \" at \").slice(0, 19)}` : \"\"}` : null,\n    `Media: ${content.content_type === \"video\" ? \"a video\" : content.content_type === \"image\" ? \"a photo\" : \"text only\"}`,\n  ].filter(Boolean).join(\"\\n\");\n\n  return [\n    \"You write social media posts for Gus's World Famous Fried Chicken, Kennesaw, Georgia location (2825 S Main St NW). \" +\n      \"Gus's serves hand-battered Southern spicy fried chicken.\",\n    \"\",\n    \"What the store manager wrote:\",\n    `\"\"\"${content.post_text}\"\"\"`,\n    \"\",\n    details,\n    \"\",\n    `Write for: ${PLATFORM_BRIEF[platform]}`,\n    \"\",\n    \"Brand voice:\",\n    voice,\n    hashtagRules,\n    `Never use these phrases: ${banned}.`,\n    \"Only describe what the manager wrote; do not invent details about the photo or video, prices, hours, awards, or menu items.\",\n    \"Do not use em dashes.\",\n    feedback ? `\\nThe manager asked for a new version. Their feedback: \"${feedback}\"` : \"\",\n    failedRules && failedRules.length ? `\\nYour last draft broke these rules, fix them: ${failedRules.join(\"; \")}` : \"\",\n    \"\",\n    \"Write two different versions, A and B, with different angles. Return only JSON in exactly this shape:\",\n    '{\"variants\":[{\"variant\":\"A\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[\"#GusKennesaw\"],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"},' +\n      '{\"variant\":\"B\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"}]}',\n    `Use \"hook\" only for TikTok and \"yt_title\"/\"yt_description\" only for YouTube; otherwise null. Character limit for \"caption\": ${rule.char_limit}.`,\n  ].join(\"\\n\");\n}\n\n// Pull the variants out of a Gemini response; returns [] if the reply wasn't usable JSON.\nfunction parseVariants(geminiResponse) {\n  const text = geminiResponse?.candidates?.[0]?.content?.parts?.map((p) => p.text || \"\").join(\"\") || \"\";\n  try {\n    const json = JSON.parse(text.replace(/^```(?:json)?\\s*|\\s*```$/g, \"\"));\n    const list = Array.isArray(json) ? json : json.variants || []; // models sometimes drop the wrapper\n    return list.filter((v) => v && (v.variant === \"A\" || v.variant === \"B\") && typeof v.caption === \"string\");\n  } catch {\n    return [];\n  }\n}\n\nconst norm = (s) => (s || \"\").toLowerCase().replace(/[^a-z0-9]/g, \"\");\n\n// Spec 6.4: every rule a draft breaks. Empty array = passes.\nfunction validateDraft(platform, v, rule, brandRules, otherCaptions) {\n  const issues = [];\n  const tags = (v.hashtags || []).map((t) => (t.startsWith(\"#\") ? t : `#${t}`));\n  const allText = [v.caption, v.hook, v.yt_title, v.yt_description, v.cta].filter(Boolean).join(\" \").toLowerCase();\n  if ((v.caption || \"\").length > rule.char_limit) issues.push(`caption is ${v.caption.length} characters, limit is ${rule.char_limit}`);\n  for (const r of brandRules.filter((b) => b.rule_type === \"banned_phrase\"))\n    if (allText.includes(r.rule_text.toLowerCase())) issues.push(`uses the banned phrase \"${r.rule_text}\" (BR-05)`);\n  if (tags.length < rule.hashtag_min || tags.length > rule.hashtag_max)\n    issues.push(`has ${tags.length} hashtags, needs ${rule.hashtag_min} to ${rule.hashtag_max}`);\n  if ((platform === \"instagram\" || platform === \"tiktok\") && !tags.some((t) => t.toLowerCase() === \"#guskennesaw\"))\n    issues.push(\"missing #GusKennesaw\");\n  if (platform === \"tiktok\" && (!v.hook || v.hook.length > 100)) issues.push(\"TikTok needs a hook of 100 characters or fewer\");\n  if (platform === \"youtube\" && (!v.yt_title || v.yt_title.length > 100)) issues.push(\"YouTube title must be 1 to 100 characters\");\n  if (platform === \"youtube\" && (v.yt_description || \"\").length < 200) issues.push(\"YouTube description must be at least 200 characters\");\n  if (!/kennesaw|2825|575-9026|order/i.test(`${v.cta} ${v.caption}`)) issues.push(\"call to action doesn't mention Kennesaw, the address, or ordering (FR-AI-03)\");\n  if (otherCaptions.some((c) => norm(c) && norm(c) === norm(v.caption))) issues.push(\"caption is identical to another platform's (BR-08)\");\n  if (/—/.test(allText)) issues.push(\"uses an em dash\");\n  return issues;\n}\n\n// Saved-copy backup for a live demo when the AI service is unavailable. Rows are labeled\n// ai_service = \"saved-demo-copy\" so it's never mistaken for real AI output.\nfunction savedDemoCopy(platform, content) {\n  const item = content.menu_item || \"our Southern spicy fried chicken\";\n  const base = {\n    facebook: { caption: `Fresh, hand-battered ${item} is ready at Gus's in Kennesaw. Come see us at 2825 S Main St NW.`, hashtags: [\"#GusKennesaw\"], cta: \"Stop by 2825 S Main St NW, Kennesaw, or order online.\" },\n    instagram: { caption: `Hand-battered, made fresh in Kennesaw. ${item} hits different.`, hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KennesawEats\", \"#KSU\", \"#SouthernFood\"], cta: \"Find us in Kennesaw\" },\n    tiktok: { caption: \"Made fresh all day in Kennesaw.\", hook: \"POV: you finally see how real Southern spicy is made\", hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KSU\"], cta: \"Visit us in Kennesaw\" },\n    youtube: { caption: \"Hand-battered fried chicken in Kennesaw.\", yt_title: \"Hand-Battered Fried Chicken in Kennesaw, GA\", yt_description: \"Watch how every piece of chicken is hand-battered at Gus's World Famous Fried Chicken in Kennesaw. Southern spicy, made fresh all day. Visit us at 2825 S Main St NW, Kennesaw, GA, or order online for pickup and catering.\", hashtags: [\"fried chicken\", \"Kennesaw\"], cta: \"Order online or visit 2825 S Main St NW, Kennesaw\" },\n  }[platform];\n  return [\"A\", \"B\"].map((variant) => ({ variant, hook: null, yt_title: null, yt_description: null, ...base,\n    caption: variant === \"B\" ? `${base.caption} (version B)` : base.caption }));\n}\n\n\n// ---- Re-check revision ----\nconst brandRules = $('Get brand rules').all().map((i) => i.json);\nreturn $input.all().map((item, i) => {\n  const before = $('Build revision prompt').itemMatching(i).json;\n  const revised = item.json.candidates ? parseVariants(item.json) : [];\n  if (revised.length < 2) return { json: { ...before, version_no: 1 } }; // revision failed: keep v1 with its issues\n  const issues = revised.map((v) => validateDraft(before.platform, v, before.rule, brandRules, []));\n  return { json: { ...before, variants: revised, issues, version_no: 2, model: 'gemini-flash-lite-latest' } }; // audit trail: model that wrote v2\n});\n"
+      },
+      "notes": "Still failing? Kept, with issues shown to the manager",
+      "notesInFlow": true
+    },
+    {
+      "id": "fc7a9844-59b2-4a39-ae80-5ed01f87630c",
+      "name": "Prepare rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4420,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Generation logic shared by the n8n Code nodes and the unit tests.\n// Plain JavaScript with no imports: scripts/build-workflows.mjs pastes this file into each Code node.\n// Implements process specs 6.3 (platform prompt rules) and 6.4 (validate AI copy) from M2.\n\nconst PLATFORM_LABEL = { facebook: \"Facebook\", instagram: \"Instagram\", tiktok: \"TikTok\", youtube: \"YouTube\" };\n\n// Spec 6.3 decision tree: what each platform's post must look like.\nconst PLATFORM_BRIEF = {\n  facebook:\n    \"Facebook post on the Kennesaw store's own page. Friendly promotional copy, 1 to 3 short sentences. \" +\n    \"Name the Kennesaw store and include a call to action with the address (2825 S Main St NW, Kennesaw) or ordering/catering info. \" +\n    \"0 to 2 hashtags.\",\n  instagram:\n    \"Instagram caption. Primary text must be 150 characters or fewer, punchy and visual. Put hashtags in the hashtags list, not the caption. \" +\n    \"5 to 10 hashtags, always including #GusKennesaw.\",\n  tiktok:\n    \"TikTok post for a vertical video. A scroll-stopping hook of 100 characters or fewer, then a short caption (300 characters max). \" +\n    \"3 to 5 hashtags, always including #GusKennesaw.\",\n  youtube:\n    \"YouTube Short. A searchable title of 100 characters or fewer that includes a keyword like fried chicken or Kennesaw, \" +\n    \"and a description of at least 200 characters with location and ordering info. Put keywords in the hashtags list (0 to 3).\",\n};\n\nconst CATEGORY_LABEL = {\n  special: \"a special\", event: \"an event\", new_menu_item: \"a new menu item\", behind_the_scenes: \"a behind-the-scenes look\",\n  staff_spotlight: \"a staff spotlight\", customer_photo: \"a customer photo\", poll: \"a poll\", pie_of_the_week: \"the pie of the week\",\n  catering: \"catering\", community: \"community involvement\", origin_story: \"the Mason, Tennessee origin story\",\n};\nconst AUDIENCE_LABEL = {\n  ksu_students: \"KSU students\", families: \"local families\", local_professionals: \"local professionals\", catering_clients: \"catering customers\",\n};\n\n// Which platforms get a draft. TikTok and YouTube need video (spec 6.3), so they're skipped with a reason.\nfunction planPlatforms(content, platforms) {\n  const hasVideo = content.content_type === \"video\";\n  return content.target_platforms.map((name) => {\n    const rule = platforms.find((p) => p.name === name);\n    if (!rule) return { name, skip: `${name}: unknown platform` };\n    if ((name === \"tiktok\" || name === \"youtube\") && !hasVideo)\n      return { name, rule, skip: `${PLATFORM_LABEL[name]} skipped: it needs a video and this post has none.` };\n    return { name, rule };\n  });\n}\n\nfunction buildPrompt({ content, platform, rule, brandRules, campaign, feedback, failedRules }) {\n  const voice = brandRules.filter((r) => r.rule_type === \"voice\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const banned = brandRules.filter((r) => r.rule_type === \"banned_phrase\").map((r) => `\"${r.rule_text}\"`).join(\", \");\n  const hashtagRules = brandRules.filter((r) => r.rule_type === \"hashtag\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const details = [\n    `Post type: ${CATEGORY_LABEL[content.content_category] || content.content_category}`,\n    `Audience: ${AUDIENCE_LABEL[content.target_audience] || content.target_audience}`,\n    content.menu_item ? `Menu item: ${content.menu_item}` : null,\n    campaign ? `Promotion: ${campaign.name}${campaign.offer_terms ? ` (${campaign.offer_terms})` : \"\"}, ${campaign.start_date}${campaign.end_date ? ` to ${campaign.end_date}` : \"\"}` : null,\n    content.event_name ? `Event: ${content.event_name}${content.event_start ? ` on ${content.event_start.replace(\"T\", \" at \").slice(0, 19)}` : \"\"}` : null,\n    `Media: ${content.content_type === \"video\" ? \"a video\" : content.content_type === \"image\" ? \"a photo\" : \"text only\"}`,\n  ].filter(Boolean).join(\"\\n\");\n\n  return [\n    \"You write social media posts for Gus's World Famous Fried Chicken, Kennesaw, Georgia location (2825 S Main St NW). \" +\n      \"Gus's serves hand-battered Southern spicy fried chicken.\",\n    \"\",\n    \"What the store manager wrote:\",\n    `\"\"\"${content.post_text}\"\"\"`,\n    \"\",\n    details,\n    \"\",\n    `Write for: ${PLATFORM_BRIEF[platform]}`,\n    \"\",\n    \"Brand voice:\",\n    voice,\n    hashtagRules,\n    `Never use these phrases: ${banned}.`,\n    \"Only describe what the manager wrote; do not invent details about the photo or video, prices, hours, awards, or menu items.\",\n    \"Do not use em dashes.\",\n    feedback ? `\\nThe manager asked for a new version. Their feedback: \"${feedback}\"` : \"\",\n    failedRules && failedRules.length ? `\\nYour last draft broke these rules, fix them: ${failedRules.join(\"; \")}` : \"\",\n    \"\",\n    \"Write two different versions, A and B, with different angles. Return only JSON in exactly this shape:\",\n    '{\"variants\":[{\"variant\":\"A\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[\"#GusKennesaw\"],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"},' +\n      '{\"variant\":\"B\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"}]}',\n    `Use \"hook\" only for TikTok and \"yt_title\"/\"yt_description\" only for YouTube; otherwise null. Character limit for \"caption\": ${rule.char_limit}.`,\n  ].join(\"\\n\");\n}\n\n// Pull the variants out of a Gemini response; returns [] if the reply wasn't usable JSON.\nfunction parseVariants(geminiResponse) {\n  const text = geminiResponse?.candidates?.[0]?.content?.parts?.map((p) => p.text || \"\").join(\"\") || \"\";\n  try {\n    const json = JSON.parse(text.replace(/^```(?:json)?\\s*|\\s*```$/g, \"\"));\n    const list = Array.isArray(json) ? json : json.variants || []; // models sometimes drop the wrapper\n    return list.filter((v) => v && (v.variant === \"A\" || v.variant === \"B\") && typeof v.caption === \"string\");\n  } catch {\n    return [];\n  }\n}\n\nconst norm = (s) => (s || \"\").toLowerCase().replace(/[^a-z0-9]/g, \"\");\n\n// Spec 6.4: every rule a draft breaks. Empty array = passes.\nfunction validateDraft(platform, v, rule, brandRules, otherCaptions) {\n  const issues = [];\n  const tags = (v.hashtags || []).map((t) => (t.startsWith(\"#\") ? t : `#${t}`));\n  const allText = [v.caption, v.hook, v.yt_title, v.yt_description, v.cta].filter(Boolean).join(\" \").toLowerCase();\n  if ((v.caption || \"\").length > rule.char_limit) issues.push(`caption is ${v.caption.length} characters, limit is ${rule.char_limit}`);\n  for (const r of brandRules.filter((b) => b.rule_type === \"banned_phrase\"))\n    if (allText.includes(r.rule_text.toLowerCase())) issues.push(`uses the banned phrase \"${r.rule_text}\" (BR-05)`);\n  if (tags.length < rule.hashtag_min || tags.length > rule.hashtag_max)\n    issues.push(`has ${tags.length} hashtags, needs ${rule.hashtag_min} to ${rule.hashtag_max}`);\n  if ((platform === \"instagram\" || platform === \"tiktok\") && !tags.some((t) => t.toLowerCase() === \"#guskennesaw\"))\n    issues.push(\"missing #GusKennesaw\");\n  if (platform === \"tiktok\" && (!v.hook || v.hook.length > 100)) issues.push(\"TikTok needs a hook of 100 characters or fewer\");\n  if (platform === \"youtube\" && (!v.yt_title || v.yt_title.length > 100)) issues.push(\"YouTube title must be 1 to 100 characters\");\n  if (platform === \"youtube\" && (v.yt_description || \"\").length < 200) issues.push(\"YouTube description must be at least 200 characters\");\n  if (!/kennesaw|2825|575-9026|order/i.test(`${v.cta} ${v.caption}`)) issues.push(\"call to action doesn't mention Kennesaw, the address, or ordering (FR-AI-03)\");\n  if (otherCaptions.some((c) => norm(c) && norm(c) === norm(v.caption))) issues.push(\"caption is identical to another platform's (BR-08)\");\n  if (/—/.test(allText)) issues.push(\"uses an em dash\");\n  return issues;\n}\n\n// Saved-copy backup for a live demo when the AI service is unavailable. Rows are labeled\n// ai_service = \"saved-demo-copy\" so it's never mistaken for real AI output.\nfunction savedDemoCopy(platform, content) {\n  const item = content.menu_item || \"our Southern spicy fried chicken\";\n  const base = {\n    facebook: { caption: `Fresh, hand-battered ${item} is ready at Gus's in Kennesaw. Come see us at 2825 S Main St NW.`, hashtags: [\"#GusKennesaw\"], cta: \"Stop by 2825 S Main St NW, Kennesaw, or order online.\" },\n    instagram: { caption: `Hand-battered, made fresh in Kennesaw. ${item} hits different.`, hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KennesawEats\", \"#KSU\", \"#SouthernFood\"], cta: \"Find us in Kennesaw\" },\n    tiktok: { caption: \"Made fresh all day in Kennesaw.\", hook: \"POV: you finally see how real Southern spicy is made\", hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KSU\"], cta: \"Visit us in Kennesaw\" },\n    youtube: { caption: \"Hand-battered fried chicken in Kennesaw.\", yt_title: \"Hand-Battered Fried Chicken in Kennesaw, GA\", yt_description: \"Watch how every piece of chicken is hand-battered at Gus's World Famous Fried Chicken in Kennesaw. Southern spicy, made fresh all day. Visit us at 2825 S Main St NW, Kennesaw, GA, or order online for pickup and catering.\", hashtags: [\"fried chicken\", \"Kennesaw\"], cta: \"Order online or visit 2825 S Main St NW, Kennesaw\" },\n  }[platform];\n  return [\"A\", \"B\"].map((variant) => ({ variant, hook: null, yt_title: null, yt_description: null, ...base,\n    caption: variant === \"B\" ? `${base.caption} (version B)` : base.caption }));\n}\n\n\n// ---- Prepare rows ----\nconst content = $('Get submission').first().json;\nreturn $input.all().map(({ json: it }) => ({ json: { rows: it.variants.map((v, k) => ({\n  content_id: content.content_id, platform_id: it.platform_id, variant: v.variant, version_no: it.version_no || 1,\n  caption_text: v.caption.slice(0, 2200), hook_text: v.hook ? v.hook.slice(0, 100) : null,\n  hashtags: (v.hashtags || []).map((t) => (t.startsWith('#') ? t : '#' + t.replace(/\\s+/g, ''))).join(' ') || null,\n  yt_title: v.yt_title ? v.yt_title.slice(0, 100) : null, yt_description: v.yt_description || null,\n  cta_text: (v.cta || 'Visit us in Kennesaw').slice(0, 150), media_path: it.media_path, ai_service: it.model,\n  uses_brand_assets: /gus/i.test([v.caption, v.hook, v.yt_title, v.cta, ...(v.hashtags || [])].join(' ')),\n  approval_status: 'pending_store', rule_issues: (it.issues && it.issues[k]) || [],\n})) } }));\n"
+      },
+      "notesInFlow": true
+    },
+    {
+      "id": "a3048385-7221-498b-b2b2-30d1d7bdc73d",
+      "name": "Saved drafts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4680,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/generated_post",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.rows) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "c8846a12-3f24-47dc-bb1b-f43dbe1cb63f",
+      "name": "Summarize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4940,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Generation logic shared by the n8n Code nodes and the unit tests.\n// Plain JavaScript with no imports: scripts/build-workflows.mjs pastes this file into each Code node.\n// Implements process specs 6.3 (platform prompt rules) and 6.4 (validate AI copy) from M2.\n\nconst PLATFORM_LABEL = { facebook: \"Facebook\", instagram: \"Instagram\", tiktok: \"TikTok\", youtube: \"YouTube\" };\n\n// Spec 6.3 decision tree: what each platform's post must look like.\nconst PLATFORM_BRIEF = {\n  facebook:\n    \"Facebook post on the Kennesaw store's own page. Friendly promotional copy, 1 to 3 short sentences. \" +\n    \"Name the Kennesaw store and include a call to action with the address (2825 S Main St NW, Kennesaw) or ordering/catering info. \" +\n    \"0 to 2 hashtags.\",\n  instagram:\n    \"Instagram caption. Primary text must be 150 characters or fewer, punchy and visual. Put hashtags in the hashtags list, not the caption. \" +\n    \"5 to 10 hashtags, always including #GusKennesaw.\",\n  tiktok:\n    \"TikTok post for a vertical video. A scroll-stopping hook of 100 characters or fewer, then a short caption (300 characters max). \" +\n    \"3 to 5 hashtags, always including #GusKennesaw.\",\n  youtube:\n    \"YouTube Short. A searchable title of 100 characters or fewer that includes a keyword like fried chicken or Kennesaw, \" +\n    \"and a description of at least 200 characters with location and ordering info. Put keywords in the hashtags list (0 to 3).\",\n};\n\nconst CATEGORY_LABEL = {\n  special: \"a special\", event: \"an event\", new_menu_item: \"a new menu item\", behind_the_scenes: \"a behind-the-scenes look\",\n  staff_spotlight: \"a staff spotlight\", customer_photo: \"a customer photo\", poll: \"a poll\", pie_of_the_week: \"the pie of the week\",\n  catering: \"catering\", community: \"community involvement\", origin_story: \"the Mason, Tennessee origin story\",\n};\nconst AUDIENCE_LABEL = {\n  ksu_students: \"KSU students\", families: \"local families\", local_professionals: \"local professionals\", catering_clients: \"catering customers\",\n};\n\n// Which platforms get a draft. TikTok and YouTube need video (spec 6.3), so they're skipped with a reason.\nfunction planPlatforms(content, platforms) {\n  const hasVideo = content.content_type === \"video\";\n  return content.target_platforms.map((name) => {\n    const rule = platforms.find((p) => p.name === name);\n    if (!rule) return { name, skip: `${name}: unknown platform` };\n    if ((name === \"tiktok\" || name === \"youtube\") && !hasVideo)\n      return { name, rule, skip: `${PLATFORM_LABEL[name]} skipped: it needs a video and this post has none.` };\n    return { name, rule };\n  });\n}\n\nfunction buildPrompt({ content, platform, rule, brandRules, campaign, feedback, failedRules }) {\n  const voice = brandRules.filter((r) => r.rule_type === \"voice\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const banned = brandRules.filter((r) => r.rule_type === \"banned_phrase\").map((r) => `\"${r.rule_text}\"`).join(\", \");\n  const hashtagRules = brandRules.filter((r) => r.rule_type === \"hashtag\").map((r) => `- ${r.rule_text}`).join(\"\\n\");\n  const details = [\n    `Post type: ${CATEGORY_LABEL[content.content_category] || content.content_category}`,\n    `Audience: ${AUDIENCE_LABEL[content.target_audience] || content.target_audience}`,\n    content.menu_item ? `Menu item: ${content.menu_item}` : null,\n    campaign ? `Promotion: ${campaign.name}${campaign.offer_terms ? ` (${campaign.offer_terms})` : \"\"}, ${campaign.start_date}${campaign.end_date ? ` to ${campaign.end_date}` : \"\"}` : null,\n    content.event_name ? `Event: ${content.event_name}${content.event_start ? ` on ${content.event_start.replace(\"T\", \" at \").slice(0, 19)}` : \"\"}` : null,\n    `Media: ${content.content_type === \"video\" ? \"a video\" : content.content_type === \"image\" ? \"a photo\" : \"text only\"}`,\n  ].filter(Boolean).join(\"\\n\");\n\n  return [\n    \"You write social media posts for Gus's World Famous Fried Chicken, Kennesaw, Georgia location (2825 S Main St NW). \" +\n      \"Gus's serves hand-battered Southern spicy fried chicken.\",\n    \"\",\n    \"What the store manager wrote:\",\n    `\"\"\"${content.post_text}\"\"\"`,\n    \"\",\n    details,\n    \"\",\n    `Write for: ${PLATFORM_BRIEF[platform]}`,\n    \"\",\n    \"Brand voice:\",\n    voice,\n    hashtagRules,\n    `Never use these phrases: ${banned}.`,\n    \"Only describe what the manager wrote; do not invent details about the photo or video, prices, hours, awards, or menu items.\",\n    \"Do not use em dashes.\",\n    feedback ? `\\nThe manager asked for a new version. Their feedback: \"${feedback}\"` : \"\",\n    failedRules && failedRules.length ? `\\nYour last draft broke these rules, fix them: ${failedRules.join(\"; \")}` : \"\",\n    \"\",\n    \"Write two different versions, A and B, with different angles. Return only JSON in exactly this shape:\",\n    '{\"variants\":[{\"variant\":\"A\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[\"#GusKennesaw\"],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"},' +\n      '{\"variant\":\"B\",\"caption\":\"...\",\"hook\":null,\"hashtags\":[],\"yt_title\":null,\"yt_description\":null,\"cta\":\"...\"}]}',\n    `Use \"hook\" only for TikTok and \"yt_title\"/\"yt_description\" only for YouTube; otherwise null. Character limit for \"caption\": ${rule.char_limit}.`,\n  ].join(\"\\n\");\n}\n\n// Pull the variants out of a Gemini response; returns [] if the reply wasn't usable JSON.\nfunction parseVariants(geminiResponse) {\n  const text = geminiResponse?.candidates?.[0]?.content?.parts?.map((p) => p.text || \"\").join(\"\") || \"\";\n  try {\n    const json = JSON.parse(text.replace(/^```(?:json)?\\s*|\\s*```$/g, \"\"));\n    const list = Array.isArray(json) ? json : json.variants || []; // models sometimes drop the wrapper\n    return list.filter((v) => v && (v.variant === \"A\" || v.variant === \"B\") && typeof v.caption === \"string\");\n  } catch {\n    return [];\n  }\n}\n\nconst norm = (s) => (s || \"\").toLowerCase().replace(/[^a-z0-9]/g, \"\");\n\n// Spec 6.4: every rule a draft breaks. Empty array = passes.\nfunction validateDraft(platform, v, rule, brandRules, otherCaptions) {\n  const issues = [];\n  const tags = (v.hashtags || []).map((t) => (t.startsWith(\"#\") ? t : `#${t}`));\n  const allText = [v.caption, v.hook, v.yt_title, v.yt_description, v.cta].filter(Boolean).join(\" \").toLowerCase();\n  if ((v.caption || \"\").length > rule.char_limit) issues.push(`caption is ${v.caption.length} characters, limit is ${rule.char_limit}`);\n  for (const r of brandRules.filter((b) => b.rule_type === \"banned_phrase\"))\n    if (allText.includes(r.rule_text.toLowerCase())) issues.push(`uses the banned phrase \"${r.rule_text}\" (BR-05)`);\n  if (tags.length < rule.hashtag_min || tags.length > rule.hashtag_max)\n    issues.push(`has ${tags.length} hashtags, needs ${rule.hashtag_min} to ${rule.hashtag_max}`);\n  if ((platform === \"instagram\" || platform === \"tiktok\") && !tags.some((t) => t.toLowerCase() === \"#guskennesaw\"))\n    issues.push(\"missing #GusKennesaw\");\n  if (platform === \"tiktok\" && (!v.hook || v.hook.length > 100)) issues.push(\"TikTok needs a hook of 100 characters or fewer\");\n  if (platform === \"youtube\" && (!v.yt_title || v.yt_title.length > 100)) issues.push(\"YouTube title must be 1 to 100 characters\");\n  if (platform === \"youtube\" && (v.yt_description || \"\").length < 200) issues.push(\"YouTube description must be at least 200 characters\");\n  if (!/kennesaw|2825|575-9026|order/i.test(`${v.cta} ${v.caption}`)) issues.push(\"call to action doesn't mention Kennesaw, the address, or ordering (FR-AI-03)\");\n  if (otherCaptions.some((c) => norm(c) && norm(c) === norm(v.caption))) issues.push(\"caption is identical to another platform's (BR-08)\");\n  if (/—/.test(allText)) issues.push(\"uses an em dash\");\n  return issues;\n}\n\n// Saved-copy backup for a live demo when the AI service is unavailable. Rows are labeled\n// ai_service = \"saved-demo-copy\" so it's never mistaken for real AI output.\nfunction savedDemoCopy(platform, content) {\n  const item = content.menu_item || \"our Southern spicy fried chicken\";\n  const base = {\n    facebook: { caption: `Fresh, hand-battered ${item} is ready at Gus's in Kennesaw. Come see us at 2825 S Main St NW.`, hashtags: [\"#GusKennesaw\"], cta: \"Stop by 2825 S Main St NW, Kennesaw, or order online.\" },\n    instagram: { caption: `Hand-battered, made fresh in Kennesaw. ${item} hits different.`, hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KennesawEats\", \"#KSU\", \"#SouthernFood\"], cta: \"Find us in Kennesaw\" },\n    tiktok: { caption: \"Made fresh all day in Kennesaw.\", hook: \"POV: you finally see how real Southern spicy is made\", hashtags: [\"#GusKennesaw\", \"#FriedChicken\", \"#KSU\"], cta: \"Visit us in Kennesaw\" },\n    youtube: { caption: \"Hand-battered fried chicken in Kennesaw.\", yt_title: \"Hand-Battered Fried Chicken in Kennesaw, GA\", yt_description: \"Watch how every piece of chicken is hand-battered at Gus's World Famous Fried Chicken in Kennesaw. Southern spicy, made fresh all day. Visit us at 2825 S Main St NW, Kennesaw, GA, or order online for pickup and catering.\", hashtags: [\"fried chicken\", \"Kennesaw\"], cta: \"Order online or visit 2825 S Main St NW, Kennesaw\" },\n  }[platform];\n  return [\"A\", \"B\"].map((variant) => ({ variant, hook: null, yt_title: null, yt_description: null, ...base,\n    caption: variant === \"B\" ? `${base.caption} (version B)` : base.caption }));\n}\n\n\n// ---- Summarize ----\nconst content = $('Get submission').first().json;\nconst plan = $('Plan platforms & build prompts').all().map((i) => i.json);\nconst saved = $('Saved drafts').all().length ? $('Prepare rows').all().map((i) => i.json.rows[0]) : [];\nconst skips = plan[0] ? plan[0].skips || [] : [];\nconst missing = plan.filter((p) => p.platform).length - $('Prepare rows').all().length;\nconst demo = saved.some((r) => r.ai_service === 'saved-demo-copy');\nconst notes = [...skips];\nif (missing > 0) notes.push(missing + ' platform(s) got no usable AI reply. Try Regenerate.');\nif (demo) notes.push('AI service was unavailable, so saved demo copy was used (labeled on each post).');\nreturn [{ json: { content_id: content.content_id, note: notes.join(' ') || null } }];\n"
+      },
+      "notesInFlow": true,
+      "executeOnce": true
+    },
+    {
+      "id": "2832138b-04c7-4a19-8855-d4df2e8681c3",
+      "name": "Mark in review",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5200,
+        200
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/content?content_id=eq.{{ $json.content_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: \"in_review\", generation_note: $json.note }) }}",
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7f23c04e-0f35-4fce-b593-bb401f8df94a",
+      "name": "Mark failed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2340,
+        600
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.NEXT_PUBLIC_SUPABASE_URL }}/rest/v1/content?content_id=eq.{{ $('Get submission').first().json.content_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: \"draft\", generation_note: ($json.skips || []).concat([\"No platform could be generated.\"]).join(\" \") }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Content Submitted": {
+      "main": [
+        [
+          {
+            "node": "Secret OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Secret OK?": {
+      "main": [
+        [
+          {
+            "node": "Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accepted": {
+      "main": [
+        [
+          {
+            "node": "Get submission",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get submission": {
+      "main": [
+        [
+          {
+            "node": "Mark generating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark generating": {
+      "main": [
+        [
+          {
+            "node": "Get platform rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get platform rules": {
+      "main": [
+        [
+          {
+            "node": "Get brand rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get brand rules": {
+      "main": [
+        [
+          {
+            "node": "Plan platforms & build prompts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan platforms & build prompts": {
+      "main": [
+        [
+          {
+            "node": "Any platforms?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any platforms?": {
+      "main": [
+        [
+          {
+            "node": "Gemini (flash-latest)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini (flash-latest)": {
+      "main": [
+        [
+          {
+            "node": "Read drafts (primary)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini (fallback: flash-lite)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini (fallback: flash-lite)": {
+      "main": [
+        [
+          {
+            "node": "Read drafts (fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Saved demo copy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read drafts (primary)": {
+      "main": [
+        [
+          {
+            "node": "Check platform rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read drafts (fallback)": {
+      "main": [
+        [
+          {
+            "node": "Check platform rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Saved demo copy": {
+      "main": [
+        [
+          {
+            "node": "Check platform rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check platform rules": {
+      "main": [
+        [
+          {
+            "node": "Needs revision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs revision?": {
+      "main": [
+        [
+          {
+            "node": "Build revision prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build revision prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini (revision)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini (revision)": {
+      "main": [
+        [
+          {
+            "node": "Re-check revision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-check revision": {
+      "main": [
+        [
+          {
+            "node": "Prepare rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare rows": {
+      "main": [
+        [
+          {
+            "node": "Saved drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Saved drafts": {
+      "main": [
+        [
+          {
+            "node": "Summarize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize": {
+      "main": [
+        [
+          {
+            "node": "Mark in review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

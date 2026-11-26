@@ -11,6 +11,7 @@ export const serverEnvSchema = publicEnvSchema.extend({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20, "missing Supabase secret key"),
   GEMINI_API_KEY: z.string().min(20, "missing Gemini API key"),
   N8N_WEBHOOK_SECRET: z.string().min(32, "webhook secret must be at least 32 characters"),
+  N8N_BASE_URL: z.url().default("http://localhost:5678"),
   FB_PAGE_ID: z.string().optional().default(""),
   FB_PAGE_ACCESS_TOKEN: z.string().optional().default(""),
   SMTP_USER: z.string().optional().default(""),
