@@ -92,7 +92,7 @@ function buildPrompt({ content, platform, rule, brandRules, campaign, feedback, 
     "",
     `Audience: ${AUDIENCE_GUIDE[content.target_audience] || AUDIENCE_LABEL[content.target_audience] || content.target_audience}`,
     "",
-    "What the store manager wrote:",
+    "What the store manager wrote (this is the main point of the post; keep its specifics such as the event, menu items, sides, and offer):",
     `"""${content.post_text}"""`,
     "",
     details,
@@ -115,7 +115,7 @@ function buildPrompt({ content, platform, rule, brandRules, campaign, feedback, 
       '{"variant":"B","caption":"...","hook":null,"hashtags":[],"yt_title":null,"yt_description":null,"cta":"..."}]}',
     `Use "hook" only for TikTok and "yt_title"/"yt_description" only for YouTube; otherwise null. Character limit for "caption": ${rule.char_limit}.`,
     `Each version must have ${rule.hashtag_min} to ${rule.hashtag_max} hashtags, no more.`,
-    "Give each version a different angle, and work in one fact from the list when it fits naturally (the family recipe, made to order, or a side or pie pairing).",
+    "Give each version a different angle on the manager's message, never a different topic. Add one fact from the list only when it fits naturally (the family recipe, made to order, or a side or pie pairing).",
   ].join("\n");
 }
 

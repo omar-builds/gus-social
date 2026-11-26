@@ -4,7 +4,7 @@
   "active": true,
   "nodes": [
     {
-      "id": "dc6c4b98-6c46-405c-b67c-28a3629dd04a",
+      "id": "c2e174c9-c5d1-48c9-a114-e85fb3939d9d",
       "name": "Publish Requested",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -18,10 +18,10 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "webhookId": "c3087424-68fc-4c25-a5fa-7300d01db447"
+      "webhookId": "11484df3-aec9-411b-a659-31a7f9a27ca8"
     },
     {
-      "id": "3993b201-2d07-4dfe-883f-a688c009de49",
+      "id": "907d80a3-4d5a-4fb1-80fa-ccb9706f7322",
       "name": "Secret OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -39,7 +39,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "fdce0a4e-5cf5-49d1-8f93-ae9860a44926",
+              "id": "ac49f092-cd75-4fd5-aba4-45510c571dcb",
               "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
               "rightValue": "={{ $env.N8N_WEBHOOK_SECRET }}",
               "operator": {
@@ -53,7 +53,7 @@
       }
     },
     {
-      "id": "34929cf3-1491-4f98-88a9-a153180642e1",
+      "id": "527e7fde-4534-4391-b8d2-35fac48e9ef4",
       "name": "Reject",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -70,7 +70,7 @@
       }
     },
     {
-      "id": "da81b58e-263d-47e1-a572-af3f027806e9",
+      "id": "ebc32983-caa4-44e0-9560-c8c69fc84086",
       "name": "Get post",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -98,7 +98,7 @@
       }
     },
     {
-      "id": "ea61d8f4-a750-44a1-809d-440776de281c",
+      "id": "3934fba9-466b-4bd7-8f8e-d026a5ef09ac",
       "name": "Get approvals",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -127,7 +127,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "87902020-511f-4f9f-8968-a3a006c7d787",
+      "id": "85204671-810b-416a-9ff3-49665eb65534",
       "name": "Check approvals",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -143,7 +143,7 @@
       "notesInFlow": true
     },
     {
-      "id": "114e843d-fed8-4860-83fb-752a37d263b1",
+      "id": "dccc9e64-e541-4912-8fb0-98a6240287a0",
       "name": "Allowed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -161,7 +161,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "e854ed8e-4580-4bf1-8d45-5b13acf5d8d6",
+              "id": "998ba683-c049-4431-8711-b3f0f1524a3e",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -176,7 +176,7 @@
       }
     },
     {
-      "id": "153bbdc5-bab1-4443-af53-9a7560e6424d",
+      "id": "07b1566f-a21d-4793-a9e2-fd0d6fb2f0a3",
       "name": "Respond: blocked",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -193,7 +193,7 @@
       }
     },
     {
-      "id": "05a4921d-1dec-4762-81e8-67d39d590ea1",
+      "id": "0cc3c9c9-5621-4656-acc6-e604147e57a3",
       "name": "Store Facebook page?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -211,7 +211,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "05a47d49-4870-411a-ad50-9d023f1397bf",
+              "id": "2064ab76-5f86-406a-8570-3c70c111f101",
               "leftValue": "={{ $json.route }}",
               "rightValue": "facebook",
               "operator": {
@@ -225,7 +225,7 @@
       }
     },
     {
-      "id": "e25d3423-29f0-49b2-9b12-b5010790a70b",
+      "id": "7baa325a-0ca1-41d2-a271-7a5a89186a67",
       "name": "Has media?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -243,7 +243,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "101ae8d8-56db-4107-a47f-e8d43c36e39e",
+              "id": "1c0f2323-8c95-4ee2-94cc-05f259a2897a",
               "leftValue": "={{ $json.media_path }}",
               "rightValue": "",
               "operator": {
@@ -258,7 +258,7 @@
       }
     },
     {
-      "id": "9c47a6c6-5a16-4b33-8c14-6cdafc581858",
+      "id": "03e02382-1e05-4531-9628-d9bd2f9fd1c3",
       "name": "Sign media link",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -291,7 +291,7 @@
       "notesInFlow": true
     },
     {
-      "id": "d1de5bf1-1043-4eea-9c6b-29e93874d6d9",
+      "id": "41f366b5-518d-4123-8425-128a07a2df60",
       "name": "Build Facebook request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -307,7 +307,7 @@
       "notesInFlow": true
     },
     {
-      "id": "2662c82d-26f3-4ad2-aae2-ead506f06354",
+      "id": "8dbda820-1ff2-4bd2-bb64-2a9165f4f69b",
       "name": "Facebook Graph API",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -339,7 +339,7 @@
       "notesInFlow": true
     },
     {
-      "id": "b6bc5211-e952-453b-ab27-d44075229ac3",
+      "id": "78341449-9b8a-479f-bfcb-da467798f504",
       "name": "Record publication",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -374,7 +374,7 @@
       }
     },
     {
-      "id": "27f3747e-33d2-4b0f-a3c8-e5507d0609e3",
+      "id": "ab41311c-35bb-457e-8dbb-dd2992028e45",
       "name": "Mark post published",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -405,7 +405,7 @@
       }
     },
     {
-      "id": "01132284-a725-477f-95c6-651b73450b57",
+      "id": "b5fd63b5-580a-4df5-a8e9-e562d8876239",
       "name": "Respond: posted",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -422,7 +422,7 @@
       }
     },
     {
-      "id": "d36026d1-6e2d-4a7e-b835-d5c535caceae",
+      "id": "a39ba6e1-27ba-4a06-aeed-24dc82664631",
       "name": "Record failed publication",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -457,7 +457,7 @@
       }
     },
     {
-      "id": "ab031586-8f30-457a-8cc9-bc1bfbe2c9b3",
+      "id": "e2a3eb68-6165-4a6b-8aa5-d5e833e2f5cd",
       "name": "Respond: failed",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -474,7 +474,7 @@
       }
     },
     {
-      "id": "af355719-b79d-4382-b4e5-1638a3e49a2e",
+      "id": "74056691-111b-40ab-89ab-8f128973a608",
       "name": "Record export",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -509,7 +509,7 @@
       }
     },
     {
-      "id": "22b92781-86f9-4fe1-9f65-ef24af4a3130",
+      "id": "8d17a1a1-10dd-436a-946c-4983a4ef9e0f",
       "name": "Mark post exported",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -540,7 +540,7 @@
       }
     },
     {
-      "id": "aefd96ac-58fb-46f6-bb78-076e4dc975c2",
+      "id": "7a26c6bd-5cb2-496f-b03b-0be68fcac5fb",
       "name": "Respond: exported",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,

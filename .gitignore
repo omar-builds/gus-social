@@ -48,3 +48,4 @@ next-env.d.ts
 
 # Gus's official-site photos for demo posts (their images; not ours to commit)
 /demo-media/
+/public/demo-media/

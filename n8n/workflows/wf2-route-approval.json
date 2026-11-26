@@ -4,7 +4,7 @@
   "active": true,
   "nodes": [
     {
-      "id": "3ef46cbc-ff91-4ec5-ab11-4f7e82d71268",
+      "id": "3e23f7f6-f793-465a-8371-3b69e5d2c4be",
       "name": "Decision Recorded",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -18,10 +18,10 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "webhookId": "928eb7d4-a649-40df-b758-3c674c1cca0a"
+      "webhookId": "be2cfcad-37c6-492b-a67e-747886acd707"
     },
     {
-      "id": "c2414b59-825d-434d-94e5-172598b85cdf",
+      "id": "52fb57c8-fa9f-4c5b-9b6d-f8c5c810d3a2",
       "name": "Secret OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -39,7 +39,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "2f091134-dcaf-41ac-a4d2-48d6a19b42c1",
+              "id": "c8f4da27-7b78-4188-ac47-e5a1458a3a50",
               "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
               "rightValue": "={{ $env.N8N_WEBHOOK_SECRET }}",
               "operator": {
@@ -53,7 +53,7 @@
       }
     },
     {
-      "id": "904ef401-5813-431c-afbc-1e1b6fe4fb45",
+      "id": "baeb782d-15bd-426e-a9e0-7953c0e3a513",
       "name": "Reject",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -70,7 +70,7 @@
       }
     },
     {
-      "id": "56b3e3a2-bc1f-478f-8b87-124dacbf2cc5",
+      "id": "8a5cabcb-d786-4843-8304-2ac478830915",
       "name": "Get post",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -98,7 +98,7 @@
       }
     },
     {
-      "id": "55fdfb57-ea2a-43f8-8266-e694a342c6e6",
+      "id": "29aac8c7-477f-41ba-b59e-8fbaded1a2ac",
       "name": "Get latest decision",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -127,7 +127,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "8aa757d8-67b3-4fc7-b266-d2cb280360cf",
+      "id": "91249b09-27f2-4491-ab60-1fbda290514c",
       "name": "Apply decision rules",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -143,7 +143,7 @@
       "notesInFlow": true
     },
     {
-      "id": "4d36cbbb-498c-4434-8905-0e979a2b420f",
+      "id": "759f09eb-bf43-40ed-b193-3018228d38ea",
       "name": "Allowed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -161,7 +161,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "68fdb8f6-0131-40de-86a6-8d7d8820f43f",
+              "id": "f40edb7b-2ab9-4ac9-9caa-42366d186d33",
               "leftValue": "={{ $json.blocked }}",
               "rightValue": "",
               "operator": {
@@ -176,7 +176,7 @@
       }
     },
     {
-      "id": "b34d63f0-0785-4234-8121-d7a07551e565",
+      "id": "af556b8b-f5e2-4372-839c-5b50f64cd8a3",
       "name": "Update chosen version",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -207,7 +207,7 @@
       }
     },
     {
-      "id": "322896b2-298e-46bc-9a7a-808a4e886501",
+      "id": "70c28371-e5e8-42a3-b258-f4797e1c16af",
       "name": "Close other version",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -239,7 +239,7 @@
       "notes": "The version not picked (A or B) is closed"
     },
     {
-      "id": "3a9a8733-837b-4efb-88ae-40a35e04f471",
+      "id": "97488cc1-7ac3-4f19-9c0f-2d0fa93474f4",
       "name": "Regenerate?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -257,7 +257,7 @@
           "combinator": "and",
           "conditions": [
             {
-              "id": "9b11be2f-02c0-4e14-8e52-f0c7e4e27073",
+              "id": "5f267512-e23f-4c92-a49c-289303751a41",
               "leftValue": "={{ $('Apply decision rules').first().json.regenerate }}",
               "rightValue": "",
               "operator": {
@@ -272,7 +272,7 @@
       }
     },
     {
-      "id": "3fe2ed4c-8bb0-4fdb-a1ec-2ab748c31a95",
+      "id": "6a91cc6d-2db7-4605-bd85-60672ce8a2c6",
       "name": "Ask WF1 for a new version",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -299,7 +299,7 @@
       }
     },
     {
-      "id": "be6744dc-c2b3-4f34-a514-83fc39c42f36",
+      "id": "fadc3ce8-b1b0-4696-88b0-aeceaa6255b8",
       "name": "Respond",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
