@@ -248,6 +248,7 @@ export type Database = {
           event_start: string | null;
           status: "draft" | "submitted" | "generating" | "in_review" | "closed";
           created_at: string;
+          target_platforms: string[];
         };
         Insert: {
           content_id?: number;
@@ -262,6 +263,7 @@ export type Database = {
           event_start?: string | null;
           status?: "draft" | "submitted" | "generating" | "in_review" | "closed";
           created_at?: string;
+          target_platforms?: string[];
         };
         Update: {
           content_id?: number;
@@ -276,6 +278,7 @@ export type Database = {
           event_start?: string | null;
           status?: "draft" | "submitted" | "generating" | "in_review" | "closed";
           created_at?: string;
+          target_platforms?: string[];
         };
         Relationships: [];
       };

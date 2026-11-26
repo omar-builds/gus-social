@@ -21,7 +21,8 @@ for (const { table_name, def } of checks) {
   const m = def.match(/^CHECK \(\(\(?\(?(\w+)\)?(?:::\w+(?:\[\])?)?\s*=\s*ANY\s*\(+ARRAY\[(.+?)\]/);
   if (m) unions[`${table_name}.${m[1]}`] = [...m[2].matchAll(/'([^']*)'/g)].map(x => JSON.stringify(x[1])).join(" | ");
 }
-const base = t => ({ int2: "number", int4: "number", int8: "number", numeric: "number", float8: "number",
+const base = t => t.startsWith("_") ? `${scalar(t.slice(1))}[]` : scalar(t);
+const scalar = t => ({ int2: "number", int4: "number", int8: "number", numeric: "number", float8: "number",
   bool: "boolean", uuid: "string", text: "string", varchar: "string", bpchar: "string",
   date: "string", timestamp: "string", timestamptz: "string" }[t] ?? "unknown");
 
