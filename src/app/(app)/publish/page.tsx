@@ -33,12 +33,12 @@ export default async function PublishPage() {
 
   const readyList = (ready ?? []) as unknown as Ready[];
   const pubList = (pubs ?? []) as unknown as Pub[];
-  const thumbs = new Map<number, string>();
+  // Signed preview link per card; videos get a first-frame preview instead of the "Text post" placeholder.
+  const thumbs = new Map<number, { url: string; video: boolean }>();
   for (const r of readyList) {
-    if (r.media_path && !/\.(mp4|mov)$/i.test(r.media_path)) {
-      const { data } = await supabase.storage.from("media").createSignedUrl(r.media_path, 3600);
-      if (data?.signedUrl) thumbs.set(r.post_id, data.signedUrl);
-    }
+    if (!r.media_path) continue;
+    const { data } = await supabase.storage.from("media").createSignedUrl(r.media_path, 3600);
+    if (data?.signedUrl) thumbs.set(r.post_id, { url: data.signedUrl, video: /\.(mp4|mov)$/i.test(r.media_path) });
   }
 
   return (

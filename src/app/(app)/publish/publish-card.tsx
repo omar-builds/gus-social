@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { exportPost, publishPost, type PublishState } from "./actions";
 
-type Props = { postId: number; platform: string; label: string; direct: boolean; caption: string; request: string; thumb?: string; today: string };
+type Props = { postId: number; platform: string; label: string; direct: boolean; caption: string; request: string; thumb?: { url: string; video: boolean }; today: string };
 
 export function PublishCard({ postId, label, direct, caption, request, thumb, today }: Props) {
   const [pubState, pubAction, pubPending] = useActionState<PublishState, FormData>(publishPost, {});
@@ -16,9 +16,11 @@ export function PublishCard({ postId, label, direct, caption, request, thumb, to
   return (
     <article className="rounded-lg border border-stone-300 bg-white p-4">
       <div className="flex gap-4">
-        {thumb ? (
+        {thumb?.video ? (
+          <video src={`${thumb.url}#t=0.5`} muted playsInline preload="metadata" aria-label="Video" className="h-20 w-24 shrink-0 rounded bg-black object-cover" />
+        ) : thumb ? (
           // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL
-          <img src={thumb} alt="" className="h-20 w-24 shrink-0 rounded object-cover" />
+          <img src={thumb.url} alt="" className="h-20 w-24 shrink-0 rounded object-cover" />
         ) : (
           <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded bg-stone-100 text-xs text-stone-500">Text post</div>
         )}
