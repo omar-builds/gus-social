@@ -48,7 +48,8 @@ export function PostPreview({ platform, draft, media }: { platform: PlatformName
 
   if (platform === "tiktok")
     return (
-      <article className="relative mx-auto aspect-[9/16] max-h-[520px] overflow-hidden rounded-lg bg-black text-white">
+      // Explicit width: inside a flex column, mx-auto alone shrinks this box to its (all absolute) content, i.e. zero.
+      <article className="relative mx-auto aspect-[9/16] w-full max-w-[292px] overflow-hidden rounded-lg bg-black text-white">
         <div className="absolute inset-0 opacity-90">{visual}</div>
         <div className="absolute inset-x-0 bottom-0 space-y-1 bg-gradient-to-t from-black/90 to-transparent p-3 text-sm">
           {draft.hook_text && <p className="text-base font-bold">{draft.hook_text}</p>}
